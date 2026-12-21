@@ -165,30 +165,32 @@ export function buildModules(yr) {
       </div>`;
     }
 
-    return `<div class="card" id="modcard-${escapeHTML(yr.id)}-${escapeHTML(mod.id)}">
-      <div class="mod-hdr">
-        <button type="button" class="mod-hdr-toggle" data-action="toggle-card" data-card-id="modcard-${escapeHTML(yr.id)}-${escapeHTML(mod.id)}" aria-expanded="false">
-          <span class="mod-code">${escapeHTML(mod.code)}</span>
-          <span class="mod-title-wrap">
-            <span class="mod-name-row">
-              <span class="mod-name">${escapeHTML(mod.name)}</span>
-              ${splitBadge}
+    return `<div class="card mod-card" id="modcard-${escapeHTML(yr.id)}-${escapeHTML(mod.id)}">
+      <div class="mod-card-summary" data-action="toggle-card" data-card-id="modcard-${escapeHTML(yr.id)}-${escapeHTML(mod.id)}">
+        <div class="mod-hdr">
+          <button type="button" class="mod-hdr-toggle" aria-expanded="false" aria-controls="modbody-${escapeHTML(yr.id)}-${escapeHTML(mod.id)}">
+            <span class="mod-code">${escapeHTML(mod.code)}</span>
+            <span class="mod-title-wrap">
+              <span class="mod-name-row">
+                <span class="mod-name">${escapeHTML(mod.name)}</span>
+                ${splitBadge}
+              </span>
             </span>
-          </span>
-          <span class="mod-pill" style="${pillStyle}">${escapeHTML(pillTxt)}</span>
-          <span class="mod-cats">${mod.cats} CATS</span>
-          ${icon('chevronDown', 16, 'chevron')}
-        </button>
-        <button type="button" class="icon-btn" aria-label="Edit ${escapeHTML(mod.name)}" title="Edit module"
-                data-action="open-mod-edit" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(mod.id)}">
-          ${icon('edit', 14)}
-        </button>
+            <span class="mod-pill" style="${pillStyle}">${escapeHTML(pillTxt)}</span>
+            <span class="mod-cats">${mod.cats} CATS</span>
+            ${icon('chevronDown', 16, 'chevron')}
+          </button>
+          <button type="button" class="icon-btn" aria-label="Edit ${escapeHTML(mod.name)}" title="Edit module"
+                  data-action="open-mod-edit" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(mod.id)}">
+            ${icon('edit', 14)}
+          </button>
+        </div>
+        ${urlLink ? `<div class="mod-url-row">${urlLink}</div>` : ''}
+        ${weightWarnHtml}
+        <div class="mod-progress-bar-track"><div class="mod-progress-bar-fill" style="width:${progress}%"></div></div>
+        <div class="mod-progress-label">${progress}% graded</div>
       </div>
-      ${urlLink ? `<div style="margin:-8px 18px 8px">${urlLink}</div>` : ''}
-      ${weightWarnHtml}
-      <div class="mod-progress-bar-track"><div class="mod-progress-bar-fill" style="width:${progress}%"></div></div>
-      <div class="mod-progress-label">${progress}% graded</div>
-      <div class="mod-body">
+      <div class="mod-body" id="modbody-${escapeHTML(yr.id)}-${escapeHTML(mod.id)}">
         <div class="comp-tbl-wrap">
           <table class="comp-tbl">
             <thead>

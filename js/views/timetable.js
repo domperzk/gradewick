@@ -565,10 +565,10 @@ function buildWeekView(yid, events, showWeekends) {
 
   let hourLines = '';
   let bgLines = '';
-  for (let h = startH; h <= endH; h++) {
+  for (let h = startH; h < endH; h++) {
     const top = (h - startH) * SLOT_PX;
     hourLines += `<div class="tt-hour-line" style="top:${top}px"><span class="tt-hour-lbl">${String(h).padStart(2, '0')}:00</span></div>`;
-    if (h < endH) bgLines += `<div class="tt-grid-bg-line" style="top:${top}px"></div>`;
+    bgLines += `<div class="tt-grid-bg-line" style="top:${top}px"></div>`;
   }
 
   const now = new Date();
@@ -578,16 +578,16 @@ function buildWeekView(yid, events, showWeekends) {
     const mins = (now.getHours() - startH) * 60 + now.getMinutes();
     const top = Math.round((mins / 60) * SLOT_PX);
     if (top >= 0 && top <= gridHeight) {
-      nowLine = `<div class="tt-now-line" style="top:${top}px;left:calc(${todayIdx} * (100% / ${numDays}));width:calc(100% / ${numDays})">
+      nowLine = `<div class="tt-now-line" style="top:${top}px;left:0;right:0">
         <span class="tt-now-dot"></span><span class="tt-now-bar"></span>
       </div>`;
     }
   }
 
-  const dayCols = timedByCol.map((list) => {
+  const dayCols = timedByCol.map((list, idx) => {
     const laidOut = layoutOverlappingEvents(list);
     const blocks = laidOut.map((item) => buildEventBlock(yid, item, startH)).join('');
-    return `<div class="tt-day-col">${bgLines}${blocks}</div>`;
+    return `<div class="tt-day-col">${bgLines}${blocks}${idx === todayIdx ? nowLine : ''}</div>`;
   }).join('');
 
   return `
@@ -598,12 +598,9 @@ function buildWeekView(yid, events, showWeekends) {
         ${dayHeaders}
       </div>
       ${allDayRow}
-      <div class="tt-grid-body" style="height:${gridHeight}px">
+      <div class="tt-grid-body cols-${numDays}" style="height:${gridHeight}px">
         <div class="tt-gutter-col">${hourLines}</div>
-        <div class="tt-events-area cols-${numDays}" style="height:${gridHeight}px">
-          ${dayCols}
-          ${nowLine}
-        </div>
+        ${dayCols}
       </div>
     </div>`;
 }
@@ -623,10 +620,10 @@ function buildDayView(yid, events) {
 
   let hourLines = '';
   let bgLines = '';
-  for (let h = startH; h <= endH; h++) {
+  for (let h = startH; h < endH; h++) {
     const top = (h - startH) * SLOT_PX;
     hourLines += `<div class="tt-hour-line" style="top:${top}px"><span class="tt-hour-lbl">${String(h).padStart(2, '0')}:00</span></div>`;
-    if (h < endH) bgLines += `<div class="tt-grid-bg-line" style="top:${top}px"></div>`;
+    bgLines += `<div class="tt-grid-bg-line" style="top:${top}px"></div>`;
   }
 
   const now = new Date();
@@ -635,7 +632,7 @@ function buildDayView(yid, events) {
     const mins = (now.getHours() - startH) * 60 + now.getMinutes();
     const top = Math.round((mins / 60) * SLOT_PX);
     if (top >= 0 && top <= gridHeight) {
-      nowLine = `<div class="tt-now-line" style="top:${top}px;left:0;width:100%"><span class="tt-now-dot"></span><span class="tt-now-bar"></span></div>`;
+      nowLine = `<div class="tt-now-line" style="top:${top}px;left:0;right:0"><span class="tt-now-dot"></span><span class="tt-now-bar"></span></div>`;
     }
   }
 
@@ -664,12 +661,9 @@ function buildDayView(yid, events) {
         </div>
       </div>
       ${allDayRow}
-      <div class="tt-grid-body" style="height:${gridHeight}px">
+      <div class="tt-grid-body cols-1" style="height:${gridHeight}px">
         <div class="tt-gutter-col">${hourLines}</div>
-        <div class="tt-events-area cols-1" style="height:${gridHeight}px">
-          <div class="tt-day-col">${bgLines}${blocks}</div>
-          ${nowLine}
-        </div>
+        <div class="tt-day-col">${bgLines}${blocks}${nowLine}</div>
       </div>
     </div>`;
 }

@@ -120,6 +120,10 @@ export function buildChecklist(yr) {
           <span class="cl-subtopic-name">${escapeHTML(st.name) || 'Sub-topic'}</span>
           ${statusBadge(st.status || 'not-started')}
           ${statusSelect(yr.id, m.id, topic.id, st.id, st.status || 'not-started')}
+          <button type="button" class="icon-btn icon-btn-danger" aria-label="Delete sub-topic ${escapeHTML(st.name || 'Sub-topic')}" title="Delete sub-topic"
+                  data-action="cl-delete-subtopic" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(m.id)}" data-tid="${escapeHTML(topic.id)}" data-sid="${escapeHTML(st.id)}">
+            ${icon('trash', 13)}
+          </button>
         </div>
       `).join('');
 
@@ -131,6 +135,10 @@ export function buildChecklist(yr) {
         <button type="button" class="icon-btn" ${tIdx === topics.length - 1 ? 'disabled' : ''} aria-label="Move topic down" title="Move down"
                 data-action="cl-move-topic" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(m.id)}" data-tid="${escapeHTML(topic.id)}" data-dir="1">
           ${icon('chevronDown', 13)}
+        </button>
+        <button type="button" class="icon-btn icon-btn-danger" aria-label="Delete topic ${escapeHTML(topic.name || 'Untitled topic')}" title="Delete topic"
+                data-action="cl-delete-topic" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(m.id)}" data-tid="${escapeHTML(topic.id)}">
+          ${icon('trash', 13)}
         </button>`;
 
       return `<div class="cl-topic">
@@ -157,8 +165,8 @@ export function buildChecklist(yr) {
     }).join('');
 
     return `<div class="card" id="clcard-${escapeHTML(yr.id)}-${escapeHTML(m.id)}">
-      <div class="cl-mod-hdr">
-        <button type="button" class="mod-hdr-toggle" data-action="toggle-card" data-card-id="clcard-${escapeHTML(yr.id)}-${escapeHTML(m.id)}" aria-expanded="false">
+      <div class="cl-mod-hdr" data-action="toggle-card" data-card-id="clcard-${escapeHTML(yr.id)}-${escapeHTML(m.id)}">
+        <button type="button" class="mod-hdr-toggle" aria-expanded="false">
           <span class="mod-code">${escapeHTML(m.code)}</span>
           <span class="mod-name">${escapeHTML(m.name)}</span>
           ${examPill}
@@ -248,6 +256,69 @@ export function clMoveTopic(yid, mid, tid, dir) {
   topics.splice(nextIdx, 0, moved);
   persist();
   _onMutate?.(yid, { keepOpenCardId: `clcard-${yid}-${mid}` });
+}
+
+export function clDeleteTopic(yid, mid, tid) {
+  const yr = getYear(yid);
+  const topics = yr?.checklist?.[mid]?.topics;
+  if (!topics) return;
+  const idx = topics.findIndex((t) => t.id === tid);
+  if (idx < 0) return;
+
+  const removed = JSON.parse(JSON.stringify(topics[idx]));
+  topics.splice(idx, 1);
+  persist();
+  _onMutate?.(yid, { keepOpenCardId: `clcard-${yid}-${mid}` });
+
+  const label = removed.name || 'Untitled topic';
+  showToast(`Deleted "${label}".`, {
+    undoFn: () => {
+      const targetYr = getYear(yid);
+      if (!targetYr) return;
+      if (!targetYr.checklist) targetYr.checklist = {};
+      if (!targetYr.checklist[mid]) targetYr.checklist[mid] = { topics: [] };
+      const list = targetYr.checklist[mid].topics;
+      const insertAt = Math.min(idx, list.length);
+      list.splice(insertAt, 0, removed);
+      persist();
+      _onMutate?.(yid, { keepOpenCardId: `clcard-${yid}-${mid}` });
+      showToast(`Restored "${label}".`);
+    },
+  });
+}
+
+export function clDeleteSubtopic(yid, mid, tid, sid) {
+  const yr = getYear(yid);
+  const topic = yr?.checklist?.[mid]?.topics?.find((t) => t.id === tid);
+  if (!topic || !Array.isArray(topic.subtopics)) return;
+  const idx = topic.subtopics.findIndex((s) => s.id === sid);
+  if (idx < 0) return;
+
+  const removed = JSON.parse(JSON.stringify(topic.subtopics[idx]));
+  topic.subtopics.splice(idx, 1);
+  persist();
+  _onMutate?.(yid, {
+    keepOpenCardId: `clcard-${yid}-${mid}`,
+    keepOpenSubId: `clsub-${yid}-${mid}-${tid}`,
+  });
+
+  const label = removed.name || 'Sub-topic';
+  showToast(`Deleted "${label}".`, {
+    undoFn: () => {
+      const targetYr = getYear(yid);
+      const targetTopic = targetYr?.checklist?.[mid]?.topics?.find((t) => t.id === tid);
+      if (!targetTopic) return;
+      if (!Array.isArray(targetTopic.subtopics)) targetTopic.subtopics = [];
+      const insertAt = Math.min(idx, targetTopic.subtopics.length);
+      targetTopic.subtopics.splice(insertAt, 0, removed);
+      persist();
+      _onMutate?.(yid, {
+        keepOpenCardId: `clcard-${yid}-${mid}`,
+        keepOpenSubId: `clsub-${yid}-${mid}-${tid}`,
+      });
+      showToast(`Restored "${label}".`);
+    },
+  });
 }
 
 export function clSetStatus(yid, mid, tid, sid, status) {

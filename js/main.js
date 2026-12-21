@@ -2,7 +2,6 @@ import {
   APP,
   DEFAULT_SUBTAB,
   DEFAULT_TAB_NAMES,
-  UI_STATE,
   activeYear,
   getSubtab,
   getYear,
@@ -61,6 +60,8 @@ import {
 } from './views/timetable.js';
 import {
   buildChecklist,
+  clDeleteSubtopic,
+  clDeleteTopic,
   clMoveTopic,
   clQuickAddSubtopic,
   clQuickAddTopic,
@@ -95,25 +96,6 @@ function setSidebarOpen(open) {
 
 function closeSidebar() {
   setSidebarOpen(false);
-}
-
-// ── Timetables Wrapper (Class Timetable + Assessments & Deadlines) ──────────
-function buildTimetablesWrapper(yr) {
-  const activeTab = UI_STATE.internalTimetableTab[yr.id] || 'assessments';
-  const switcher = `
-    <div class="subtab-switch" role="tablist" aria-label="Timetable views">
-      <button type="button" class="subtab-btn ${activeTab === 'assessments' ? 'active' : ''}" role="tab" aria-selected="${activeTab === 'assessments'}"
-              data-action="switch-tt-sub" data-yid="${escapeHTML(yr.id)}" data-tab="assessments">
-        ${icon('clipboard', 14)} Assessments &amp; Deadlines
-      </button>
-      <button type="button" class="subtab-btn ${activeTab === 'class' ? 'active' : ''}" role="tab" aria-selected="${activeTab === 'class'}"
-              data-action="switch-tt-sub" data-yid="${escapeHTML(yr.id)}" data-tab="class">
-        ${icon('calendarDays', 14)} Class Timetable
-      </button>
-    </div>`;
-
-  const body = activeTab === 'class' ? buildClassTimetable(yr) : buildAssessments(yr);
-  return switcher + body;
 }
 
 // ── Core Renderers ──────────────────────────────────────────────────────────
@@ -200,9 +182,10 @@ function renderSidebarNav(yid) {
   const tabs = [
     { id: 'dashboard', iconName: 'dashboard' },
     { id: 'timetables', iconName: 'calendarDays' },
+    { id: 'assessments', iconName: 'clipboard' },
     { id: 'modules', iconName: 'modules' },
-    { id: 'checklist', iconName: 'checklist' },
     { id: 'target', iconName: 'target' },
+    { id: 'checklist', iconName: 'checklist' },
   ];
 
   nav.innerHTML = tabs.map((t) => {
@@ -241,7 +224,7 @@ function restoreOpenCards(pane, { cardIds = [], subIds = [] }, extra = {}) {
     const card = document.getElementById(id);
     if (!card) return;
     card.classList.add('open');
-    card.querySelector('[data-action="toggle-card"]')?.setAttribute('aria-expanded', 'true');
+    card.querySelector('.mod-hdr-toggle, [data-action="toggle-card"]')?.setAttribute('aria-expanded', 'true');
   });
 
   const allSubs = new Set(subIds);
@@ -267,10 +250,11 @@ function renderYearPane(yid, opts = {}) {
 
   pane.innerHTML = `
     <div class="subpane ${st === 'dashboard' ? 'active' : ''}" id="sp-${escapeHTML(yid)}-dashboard">${buildDashboard(yr)}</div>
-    <div class="subpane ${st === 'timetables' ? 'active' : ''}" id="sp-${escapeHTML(yid)}-timetables">${buildTimetablesWrapper(yr)}</div>
+    <div class="subpane ${st === 'timetables' ? 'active' : ''}" id="sp-${escapeHTML(yid)}-timetables">${buildClassTimetable(yr)}</div>
+    <div class="subpane ${st === 'assessments' ? 'active' : ''}" id="sp-${escapeHTML(yid)}-assessments">${buildAssessments(yr)}</div>
     <div class="subpane ${st === 'modules' ? 'active' : ''}" id="sp-${escapeHTML(yid)}-modules">${buildModules(yr)}</div>
-    <div class="subpane ${st === 'checklist' ? 'active' : ''}" id="sp-${escapeHTML(yid)}-checklist">${buildChecklist(yr)}</div>
     <div class="subpane ${st === 'target' ? 'active' : ''}" id="sp-${escapeHTML(yid)}-target">${buildSimulator(yr)}</div>
+    <div class="subpane ${st === 'checklist' ? 'active' : ''}" id="sp-${escapeHTML(yid)}-checklist">${buildChecklist(yr)}</div>
   `;
 
   restoreOpenCards(pane, prevOpen, opts);
@@ -376,7 +360,7 @@ function openModuleInYear(yid, modId, tab = 'modules') {
   const card = document.getElementById(cardId);
   if (card) {
     card.classList.add('open');
-    card.querySelector('[data-action="toggle-card"]')?.setAttribute('aria-expanded', 'true');
+    card.querySelector('.mod-hdr-toggle, [data-action="toggle-card"]')?.setAttribute('aria-expanded', 'true');
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 }
@@ -591,9 +575,7 @@ function wireGlobalEvents() {
         switchSubtab(el.dataset.yid, el.dataset.subtab);
         break;
       case 'goto-assessments':
-        UI_STATE.internalTimetableTab[el.dataset.yid] = 'assessments';
-        switchSubtab(el.dataset.yid, 'timetables');
-        refreshYearAndOverview(el.dataset.yid);
+        switchSubtab(el.dataset.yid, 'assessments');
         break;
       case 'open-year-edit':
         openYearEdit(el.dataset.yid || null);
@@ -602,11 +584,16 @@ function wireGlobalEvents() {
         openTabEdit(el.dataset.key);
         break;
       case 'toggle-card': {
+        const interactive = e.target.closest('a, input, select, textarea, label, button');
+        if (interactive && interactive !== el && !interactive.classList.contains('mod-hdr-toggle')) {
+          break;
+        }
         const card = document.getElementById(el.dataset.cardId);
         if (!card) break;
         const willOpen = !card.classList.contains('open');
         card.classList.toggle('open', willOpen);
-        el.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        const toggleBtn = el.matches('button') ? el : card.querySelector('.mod-hdr-toggle, [data-action="toggle-card"]');
+        toggleBtn?.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
         break;
       }
       case 'open-add-module':
@@ -649,11 +636,7 @@ function wireGlobalEvents() {
         renderOverviewPane();
         break;
 
-      // Timetables wrapper & Assessments actions
-      case 'switch-tt-sub':
-        UI_STATE.internalTimetableTab[el.dataset.yid] = el.dataset.tab;
-        renderYearPane(el.dataset.yid);
-        break;
+      // Assessments actions
       case 'assess-filter-btn':
         setAssessmentFilter(el.dataset.yid, el.dataset.key, el.dataset.val);
         renderYearPane(el.dataset.yid);
@@ -703,13 +686,13 @@ function wireGlobalEvents() {
       case 'cl-expand-all':
         document.querySelectorAll(`#sp-${CSS.escape(el.dataset.yid)}-checklist .card`).forEach((c) => {
           c.classList.add('open');
-          c.querySelector('[data-action="toggle-card"]')?.setAttribute('aria-expanded', 'true');
+          c.querySelector('.mod-hdr-toggle, [data-action="toggle-card"]')?.setAttribute('aria-expanded', 'true');
         });
         break;
       case 'cl-collapse-all':
         document.querySelectorAll(`#sp-${CSS.escape(el.dataset.yid)}-checklist .card`).forEach((c) => {
           c.classList.remove('open');
-          c.querySelector('[data-action="toggle-card"]')?.setAttribute('aria-expanded', 'false');
+          c.querySelector('.mod-hdr-toggle, [data-action="toggle-card"]')?.setAttribute('aria-expanded', 'false');
         });
         break;
       case 'cl-toggle-sub': {
@@ -727,6 +710,12 @@ function wireGlobalEvents() {
       }
       case 'cl-move-topic':
         clMoveTopic(el.dataset.yid, el.dataset.mid, el.dataset.tid, Number(el.dataset.dir));
+        break;
+      case 'cl-delete-topic':
+        clDeleteTopic(el.dataset.yid, el.dataset.mid, el.dataset.tid);
+        break;
+      case 'cl-delete-subtopic':
+        clDeleteSubtopic(el.dataset.yid, el.dataset.mid, el.dataset.tid, el.dataset.sid);
         break;
       case 'open-topic-edit':
         openTopicEdit(el.dataset.yid, el.dataset.mid);
@@ -808,7 +797,7 @@ function wireGlobalEvents() {
       const selStart = el.selectionStart;
       setAssessmentFilter(yid, 'q', el.value);
       renderYearPane(yid);
-      const nextInp = document.querySelector(`#sp-${CSS.escape(yid)}-timetables input[data-action="assess-search"]`);
+      const nextInp = document.querySelector(`#sp-${CSS.escape(yid)}-assessments input[data-action="assess-search"]`);
       if (nextInp) {
         nextInp.focus();
         try { nextInp.setSelectionRange(selStart, selStart); } catch { /* ignore */ }

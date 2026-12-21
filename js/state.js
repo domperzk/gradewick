@@ -19,9 +19,10 @@ export const DEFAULT_SUBTAB = 'dashboard';
 export const DEFAULT_TAB_NAMES = {
   dashboard: 'Dashboard',
   timetables: 'Timetables',
+  assessments: 'Assessments',
   modules: 'Modules',
-  checklist: 'Revision Checklist',
   target: 'Grade Simulator',
+  checklist: 'Revision Checklist',
 };
 
 export const COLOUR_PRESETS = [
@@ -111,7 +112,6 @@ export let APP = createDefaultState();
 // Transient UI state (not persisted directly)
 export const UI_STATE = {
   yearSubtabs: {},
-  internalTimetableTab: {},
   assessmentsFilter: {}, // { [yid]: { cat, status, mod, q, sort } }
 };
 
@@ -363,7 +363,8 @@ export function activeYear() {
 }
 
 export function getSubtab(yid) {
-  return UI_STATE.yearSubtabs[yid] || APP.lastTab?.[yid] || DEFAULT_SUBTAB;
+  const st = UI_STATE.yearSubtabs[yid] || APP.lastTab?.[yid] || DEFAULT_SUBTAB;
+  return st in DEFAULT_TAB_NAMES ? st : DEFAULT_SUBTAB;
 }
 
 export function setSubtab(yid, st) {
