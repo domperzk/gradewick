@@ -1,27 +1,27 @@
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CSV_FILE = process.argv[2]
+  ? path.resolve(process.argv[2])
+  : path.join(__dirname, "exjun26_final-2 - EXJUN26.csv");
+const OUTPUT_FILE = path.join(__dirname, "../data/exams.json");
 
-// The exact name of your uploaded CSV file
-const CSV_FILE = path.join(__dirname, 'exjun26_final-2 - EXJUN26.csv');
-const OUTPUT_FILE = path.join(__dirname, 'exam-data.js');
-
-// Simple CSV parser to handle quotes containing commas
 function parseCSVLine(text) {
   const result = [];
-  let current = '';
+  let current = "";
   let inQuotes = false;
   for (let i = 0; i < text.length; i++) {
     const char = text[i];
     if (char === '"' && text[i + 1] === '"') {
-      current += '"'; i++; // escaped quote
+      current += '"';
+      i++;
     } else if (char === '"') {
       inQuotes = !inQuotes;
-    } else if (char === ',' && !inQuotes) {
+    } else if (char === "," && !inQuotes) {
       result.push(current);
-      current = '';
+      current = "";
     } else {
       current += char;
     }
@@ -31,91 +31,78 @@ function parseCSVLine(text) {
 }
 
 try {
-  console.log('📖 Reading exam timetable CSV...');
-  const rawCSV = fs.readFileSync(CSV_FILE, 'utf-8');
-  
-  // Split into lines and clean up carriage returns
-  const lines = rawCSV.replace(/\r/g, '').split('\n');
-  
-  const EXAM_TIMETABLE = {};
+  if (!fs.existsSync(CSV_FILE)) {
+    console.error(`CSV file not found: ${CSV_FILE}`);
+    console.error("Usage: node scripts/parse-timetable.mjs <path-to-exam-timetable.csv>");
+    process.exit(1);
+  }
+
+  const rawCSV = fs.readFileSync(CSV_FILE, "utf-8");
+  const lines = rawCSV.replace(/\r/g, "").split("\n");
+
+  const exams = {};
   let dataStarted = false;
   let resitsSkipped = 0;
   let examsAdded = 0;
 
-  lines.forEach(line => {
-    if (!line.trim()) return;
-    
+  for (const line of lines) {
+    if (!line.trim()) continue;
     const cols = parseCSVLine(line);
-    
-    // Wait until we hit the header row to start parsing data
-    if (cols[0] === 'Module Code') {
+
+    if (cols[0] === "Module Code") {
       dataStarted = true;
-      return;
+      continue;
     }
-    
-    if (!dataStarted || cols.length < 9) return;
+    if (!dataStarted || cols.length < 9) continue;
 
-    const rawCode = cols[0].trim();       
-    const rawTitle = cols[2].trim();      // Grab the paper title
-    const rawDate = cols[4].trim();       
-    const rawTime = cols[5].trim();       
-    const rawDuration = cols[6].trim();   
-    const rawVenue = cols[8].trim();      
+    const rawCode = cols[0].trim().toUpperCase();
+    const rawTitle = cols[2].trim();
+    const rawDate = cols[4].trim();
+    const rawTime = cols[5].trim();
+    const rawDuration = cols[6].trim();
+    const rawVenue = cols[8].trim();
 
-    if (!rawCode) return;
-
-    // 🚨 THE RESIT FILTER 🚨
-    // If the title contains "resit" (ignoring uppercase/lowercase), skip it immediately.
-    if (rawTitle.toLowerCase().includes('resit')) {
+    if (!rawCode) continue;
+    if (rawTitle.toLowerCase().includes("resit")) {
       resitsSkipped++;
-      return;
+      continue;
     }
 
-    // 1. Format Date to YYYY-MM-DD
     let formattedDate = "";
-    if (rawDate.includes('/')) {
-      const parts = rawDate.split('/');
+    if (rawDate.includes("/")) {
+      const parts = rawDate.split("/");
       if (parts.length === 3) {
-        formattedDate = `${parts[2]}-${parts[1]}-${parts[0]}`; // YYYY-MM-DD
+        formattedDate = `${parts[2]}-${parts[1].padStart(2, "0")}-${parts[0].padStart(2, "0")}`;
       }
     }
 
-    // 2. Format Duration to "Xh Ym"
     let formattedDuration = rawDuration;
-    if (rawDuration.includes(':')) {
-      const [hours, mins] = rawDuration.split(':');
+    if (rawDuration.includes(":")) {
+      const [hours, mins] = rawDuration.split(":");
       formattedDuration = `${parseInt(hours, 10)}h ${parseInt(mins, 10)}m`;
-      if (formattedDuration === '0h 0m') formattedDuration = ''; 
+      if (formattedDuration === "0h 0m") formattedDuration = "";
     }
 
     const examData = {
       date: formattedDate,
       time: rawTime,
       duration: formattedDuration,
-      location: rawVenue
+      location: rawVenue,
     };
 
-    // 3. The "Hyphen Rule" - Save both versions
-    // Saves "CS118-15"
-    EXAM_TIMETABLE[rawCode] = examData;
+    exams[rawCode] = examData;
     examsAdded++;
-    
-    // Saves the base "CS118"
-    if (rawCode.includes('-')) {
-      const baseCode = rawCode.split('-')[0];
-      EXAM_TIMETABLE[baseCode] = examData; 
-      examsAdded++;
+
+    if (rawCode.includes("-")) {
+      const baseCode = rawCode.split("-")[0];
+      if (!exams[baseCode]) exams[baseCode] = examData;
     }
-  });
+  }
 
-  // Write out the JS dictionary file
-  const jsContent = `const EXAM_TIMETABLE = ${JSON.stringify(EXAM_TIMETABLE, null, 2)};\n`;
-  fs.writeFileSync(OUTPUT_FILE, jsContent, 'utf-8');
-
-  console.log(`✅ Success! Parsed exams and saved to exam-data.js`);
-  console.log(`📊 Total exam codes added: ${examsAdded}`);
-  console.log(`🗑️ Successfully skipped ${resitsSkipped} resit exams.`);
-  
+  fs.mkdirSync(path.dirname(OUTPUT_FILE), { recursive: true });
+  fs.writeFileSync(OUTPUT_FILE, JSON.stringify(exams), "utf-8");
+  console.log(`Parsed ${examsAdded} exams (skipped ${resitsSkipped} resits) -> ${OUTPUT_FILE}`);
 } catch (err) {
-  console.error('❌ Error:', err.message);
+  console.error("Error:", err.message);
+  process.exit(1);
 }

@@ -1,25 +1,43 @@
-# Gradewick (Warwick Grade Tracker)
+# Gradewick
 
-A local-first academic dashboard for tracking grades, calculating degree averages, and predicting module targets at the University of Warwick.
+A local-first grade tracker, degree calculator, and academic planner for University of Warwick students.
 
-## Architecture & Philosophy
-*   **Local Storage:** Data is stored exclusively in the browser's `localStorage`. There is no backend infrastructure, ensuring all academic data remains strictly on the user's device.
-*   **Warwick Integration:** Operates on a database of over 3,500 University of Warwick modules. The application automatically populates CATS credits, assessment components, and exact weightings upon entering a valid module code.
-*   **Predictive Calculation:** Computes CATS weightings across multiple academic years and calculates the exact marks required in future, ungraded assessments to achieve specific degree classifications.
+Live site: **[https://gradewick.com](https://gradewick.com)**
+
+## Architecture
+
+- **100% local storage, no backend:** All grades, modules, revision topics, settings, and imported class timetables are stored locally in browser `localStorage` (`gradewick_state_v1`, with automatic migration from legacy keys). No user data or Tabula URLs are sent to any server or proxy.
+- **Lazy-loaded Warwick datasets:** Compact JSON catalogues (`data/modules.json` covering 3,399 Warwick modules and `data/courses.json` covering 182 courses) are loaded on demand when running Course Setup or searching the module catalogue, keeping initial page load fast.
+- **Zero-dependency ES modules:** Structured into focused modules under `js/` (`state.js`, `calculations.js`, `data.js`, `icons.js`, `settings.js`, `onboarding.js`, `data-privacy.js`, `support-help.js`, `ui/`, and `views/`) with a single clean stylesheet (`styles.css`).
 
 ## Features
-*   **Dashboard:** Provides an overview of academic progress, upcoming deadlines, and current degree boundaries.
-*   **Course Onboarding:** Automatically loads core module structures based on department and degree selection.
-*   **Target Grade Planner:** Simulates future marks to determine the exact requirements for a First, 2:1, or other specific classifications.
-*   **Unified Timetable:** Filters upcoming assessments by category or completion status.
-*   **Revision Checklist:** Tracks study progress for individual module topics.
-*   **Customization:** Includes Dark Mode, compact layout toggles, and adjustable UI accent colors.
-*   **Data Portability:** Supports exporting grades as a CSV spreadsheet and full profile backup/restoration via JSON. 
 
-## Usage
-Gradewick is a static web application requiring no installation or account creation. It can be run locally by opening `index.html` in any web browser, or accessed directly via the live environment:
+- **Dashboard & All Years Overview:** Tracks both **Confirmed** (100%-graded modules) and **Provisional** (running) averages, CATS progress bars, Warwick borderline zone indicators, required remaining marks per module, and lightweight SVG module/year bar charts.
+- **Warwick Course Setup & Module Catalogue:** Import core modules with preset Warwick year weightings (`0/50/50`, `0/30/70`, `10/30/60`, `0/20/30/50`, `100%`), or search all 3,399 Warwick modules by code, title, or department when adding modules.
+- **Modules & Grading Rules:** Supports Pass/Fail components, capped resits (e.g., capped at 40%), custom classification boundaries, weight-sum validation with one-click normalisation, and 5-second undo toasts on deletes/resets.
+- **Grade Simulator:** Live sliders, quick-fill presets, and a **Solve for Target** calculator for both individual modules and full academic years.
+- **Assessments & Deadlines + Class Timetable:** Filter, search, sort, enter marks inline, export dated assessments to `.ics`, import exam dates (`.csv`/`.ics`), and view local Tabula `.ics` class timetables in Day, Week, Month, or List views with side-by-side overlap layout and direct module links.
+- **Revision Checklist:** Topic/sub-topic progress tracking with inline quick-add, reordering, and upcoming assessment countdown pills per module.
+- **Portability & Productivity:** CSV export, JSON backup with pre-restore preview, printable PDF transcript view (`@media print`), WCAG-checked light/dark themes and custom accents, and a `Cmd/Ctrl + K` quick jump palette.
 
-**[https://gradewick.com](https://gradewick.com)**
+## Running Locally
+
+Because Gradewick uses native ES modules and lazy-fetched JSON datasets, serve the directory with any static HTTP server:
+
+```bash
+python3 -m http.server 8080
+```
+
+Then open `http://localhost:8080`.
+
+### Rebuilding Datasets
+
+```bash
+cd scripts
+npm install
+npm run build:data
+```
 
 ---
-*Developed by Kuku Dompreh (@domperzk)*
+
+Built by Kuku Dompreh (`@domperzk`).

@@ -2,14 +2,13 @@
   "name": "gradewick-scrapers",
   "version": "1.0.0",
   "type": "module",
-    "scripts": {
+  "scripts": {
     "scrape:modules": "node scrape-modules-only.mjs",
     "build:data": "node build-2026-data.mjs",
     "update:all": "npm run scrape:modules && npm run build:data"
   },
   "dependencies": {
     "cheerio": "^1.0.0-rc.12",
-    "node-fetch": "^3.3.2",
-    "playwright": "^1.40.0"
+    "node-fetch": "^3.3.2"
   }
 }

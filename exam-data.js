@@ -1,1 +1,0 @@
-const EXAM_TIMETABLE = {}

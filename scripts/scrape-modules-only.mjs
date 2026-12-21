@@ -6,36 +6,34 @@ import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// ─── Config ───────────────────────────────────────────────────────────────────
 const BASE_URL =
   "https://courses.warwick.ac.uk/?keywords=&departments=RS&departments=CX&departments=DI&departments=EN&departments=GD&departments=HI&departments=IP&departments=LP&departments=HA&departments=TH&departments=CW&departments=FI&departments=LN&departments=CH&departments=CS&departments=LF&departments=PX&departments=PS&departments=ES&departments=ST&departments=WM&departments=MA&departments=MS&departments=ET&departments=IM&departments=CE&departments=EP&departments=EC&departments=EQ&departments=PH&departments=PO&departments=LA&departments=SO&departments=IB&departments=IL&departments=FP&departments=DC&academicYears=2026&page=";
 
 const MAX_PAGE = 70;
-const DELAY_MS = 600; 
+const DELAY_MS = 600;
 const OUT_DIR = path.join(__dirname, "data");
-const WIP_PATH = path.join(OUT_DIR, "warwick-deep-modules-WIP.json");
 const FINAL_PATH = path.join(OUT_DIR, "warwick-deep-modules.json");
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clean = (str) => (str || "").replace(/\s+/g, " ").trim();
 
-function emptyYears() {
-  return {
-    "Year 1": { core: [] }, "Year 2": { core: [] }, "Year 3": { core: [] },
-    "Year 4": { core: [] }, "Year 5": { core: [] }, "Intermediate Year": { core: [] },
-    "Final Year": { core: [] }
-  };
+export function parseCreditsFromCode(code) {
+  const m = String(code || "").trim().match(/-(\d+(?:\.\d+)?)$/);
+  if (!m) return null;
+  const val = parseFloat(m[1]);
+  return Number.isFinite(val) ? val : null;
 }
 
 async function getModuleLinks(page) {
   const url = BASE_URL + page;
   let html;
   try {
-    const res = await fetch(url, { headers: { "User-Agent": "WarwickFixer/3.0" }, timeout: 15000 });
+    const res = await fetch(url, { headers: { "User-Agent": "GradewickScraper/2.0" }, timeout: 15000 });
     if (!res.ok) return [];
     html = await res.text();
-  } catch (err) { return []; }
+  } catch {
+    return [];
+  }
 
   const $ = cheerio.load(html);
   const links = [];
@@ -43,8 +41,8 @@ async function getModuleLinks(page) {
   $("tbody.search-result-table-body tr.module").each((_, row) => {
     const cells = $(row).find("td");
     const codeRaw = clean($(cells[0]).text());
-    const codeMatch = codeRaw.match(/^([A-Z0-9\-]+)\s*\(/);
-    const code = codeMatch ? codeMatch[1] : codeRaw;
+    const codeMatch = codeRaw.match(/^([A-Z0-9-]+)\s*\(/i);
+    const code = (codeMatch ? codeMatch[1] : codeRaw).toUpperCase();
     const relHref = $(cells[0]).find("a").attr("href") || "";
     const fullUrl = relHref ? `https://courses.warwick.ac.uk${relHref}` : "";
     const name = clean($(cells[1]).text());
@@ -62,133 +60,113 @@ async function getModuleLinks(page) {
 async function scrapeDeepModulePage(moduleObj) {
   let html;
   try {
-    const res = await fetch(moduleObj.url, { headers: { "User-Agent": "WarwickFixer/3.0" }, timeout: 15000 });
+    const res = await fetch(moduleObj.url, { headers: { "User-Agent": "GradewickScraper/2.0" }, timeout: 15000 });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     html = await res.text();
-  } catch (err) { return null; }
+  } catch {
+    return null;
+  }
 
   const $ = cheerio.load(html);
   const bodyText = $("body").text() || "";
 
-  let cats = 15; 
-  const catsMatch = bodyText.match(/\b(\d{1,3})\s*CATS\b/i) || bodyText.match(/Credits?:\s*(\d{1,3})/i);
-  if (catsMatch) cats = parseInt(catsMatch[1], 10);
+  // Prefer the authoritative CATS suffix on Warwick module codes (e.g. CE1D7-30 -> 30),
+  // falling back to page text and finally 15.
+  const suffixCats = parseCreditsFromCode(moduleObj.code);
+  const catsMatch = bodyText.match(/\b(\d{1,3}(?:\.\d+)?)\s*CATS\b/i) || bodyText.match(/Credits?:\s*(\d{1,3}(?:\.\d+)?)/i);
+  const pageCats = catsMatch ? parseFloat(catsMatch[1]) : null;
+  const cats = suffixCats !== null ? suffixCats : (pageCats !== null ? pageCats : 15);
 
   const components = [];
-  
-  // Try official ID first
-  let targetTables = $('table[id^="module-assessment-"]');
-  
-  // Fallback if IDs are missing (Explicitly ignores the Department Subject Split tables)
+
+  // Only inspect the primary assessment table (first table matching module-assessment-)
+  // so multi-stream / reassessment tables do not inflate totals to 200%.
+  let targetTables = $('table[id^="module-assessment-"]').first();
+
   if (targetTables.length === 0) {
-    targetTables = $('table').filter((i, el) => {
+    targetTables = $("table").filter((_, el) => {
       const text = $(el).text().toLowerCase();
-      return text.includes("weighting") && text.includes("%") && 
-             !text.includes("private study") && 
-             !text.includes("subject split") && 
+      return text.includes("weighting") && text.includes("%") &&
+             !text.includes("private study") &&
+             !text.includes("subject split") &&
              !text.includes("proportion");
-    });
+    }).first();
   }
 
-  targetTables.each((i, table) => {
-    // CRUCIAL FIX: Search for 'tr' directly, bypassing the missing 'tbody' bug
-    $(table).find("tr").each((j, row) => {
+  targetTables.each((_, table) => {
+    $(table).find("tr").each((__, row) => {
       const cells = [];
-      $(row).find("td, th").each((_, cell) => cells.push(clean($(cell).text())));
-      
+      $(row).find("td, th").each((___, cell) => cells.push(clean($(cell).text())));
       if (cells.length < 2) return;
-      
+
       const rowText = cells.join(" ").toLowerCase();
-      
-      // Skip headers and bad rows
       if (rowText.includes("weighting") && rowText.includes("study time")) return;
       if (rowText.includes("answerbook")) return;
 
-      // Find which column has the percentage (handles column swapping)
-      const weightIdx = cells.findIndex(c => /\d+(?:\.\d+)?\s*%/.test(c));
+      const weightIdx = cells.findIndex((c) => /\d+(?:\.\d+)?\s*%/.test(c));
       if (weightIdx === -1) return;
 
       let name = cells[0];
       if (/^\d+(?:\.\d+)?\s*%$/.test(name)) name = cells[1];
 
       const weightMatch = cells[weightIdx].match(/(\d+(?:\.\d+)?)\s*%/);
-      
       if (name && weightMatch && !name.toLowerCase().includes("total")) {
-        const cleanName = name.replace(/^(re)?assessment component$/i, '').trim();
+        const cleanName = name.replace(/^(re)?assessment component$/i, "").trim();
         if (cleanName) {
           components.push({
             name: cleanName,
-            weighting: parseFloat(weightMatch[1])
+            weighting: parseFloat(weightMatch[1]),
           });
         }
       }
     });
   });
 
-  // Deduplicate
-  const uniqueComps = [];
-  const seenNames = new Set();
-  for (const c of components) {
-    const key = `${c.name}-${c.weighting}`;
-    if (!seenNames.has(key)) {
-      seenNames.add(key);
-      uniqueComps.push(c);
-    }
-  }
-
   return {
     course: moduleObj.name,
     url: moduleObj.url,
     department: moduleObj.department,
-    qualification: "Module",
-    duration: null,
-    ucas: null,
     code: moduleObj.code,
     credits: cats,
     assessment: {
-      ok: uniqueComps.length > 0,
+      ok: components.length > 0,
       assessmentSplit: moduleObj.shallowAssessment,
-      components: uniqueComps
+      components,
     },
-    years: emptyYears()
   };
 }
 
-// ─── Main ─────────────────────────────────────────────────────────────────────
-(async () => {
-  fs.mkdirSync(OUT_DIR, { recursive: true });
-
-  console.log("🚀 Phase 1: Gathering module URLs (2026)...");
-  let allLinks = [];
-  for (let page = 0; page <= MAX_PAGE; page++) {
-    const links = await getModuleLinks(page);
-    if (links.length === 0) break;
-    allLinks.push(...links);
-    process.stdout.write(`\rFound ${allLinks.length} modules...`);
-    await sleep(400);
-  }
-  
-  const uniqueLinks = Array.from(new Map(allLinks.map(item => [item.code, item])).values());
-  console.log(`\n✅ Starting deep scrape on ${uniqueLinks.length} modules...`);
-
-  const deepModules = [];
-
-  for (let i = 0; i < uniqueLinks.length; i++) {
-    const linkObj = uniqueLinks[i];
-    const deepData = await scrapeDeepModulePage(linkObj);
-
-    if (deepData) {
-      deepModules.push(deepData);
-      if (i % 10 === 0) fs.writeFileSync(WIP_PATH, JSON.stringify(deepModules, null, 2));
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  (async () => {
+    fs.mkdirSync(OUT_DIR, { recursive: true });
+    console.log("Phase 1: Gathering module URLs (2026)...");
+    const allLinks = [];
+    for (let page = 0; page <= MAX_PAGE; page++) {
+      const links = await getModuleLinks(page);
+      if (links.length === 0) break;
+      allLinks.push(...links);
+      process.stdout.write(`\rFound ${allLinks.length} modules...`);
+      await sleep(400);
     }
 
-    const pct = (((i + 1) / uniqueLinks.length) * 100).toFixed(1);
-    const compStr = deepData && deepData.assessment.ok ? deepData.assessment.components.map(c => `${c.name}: ${c.weighting}%`).join(', ') : 'Failed / 0 Components';
-    console.log(`[${i + 1}/${uniqueLinks.length}] (${pct}%) ${linkObj.code} -> ${compStr}`);
-    
-    await sleep(DELAY_MS); 
-  }
+    const uniqueLinks = Array.from(new Map(allLinks.map((item) => [item.code, item])).values());
+    console.log(`\nStarting deep scrape on ${uniqueLinks.length} modules...`);
 
-  fs.writeFileSync(FINAL_PATH, JSON.stringify(deepModules, null, 2));
-  console.log(`\n🎉 DONE! Saved perfect assessments to ${FINAL_PATH}`);
-})();
+    const deepModules = [];
+    for (let i = 0; i < uniqueLinks.length; i++) {
+      const linkObj = uniqueLinks[i];
+      const deepData = await scrapeDeepModulePage(linkObj);
+      if (deepData) deepModules.push(deepData);
+
+      const pct = (((i + 1) / uniqueLinks.length) * 100).toFixed(1);
+      const compStr = deepData && deepData.assessment.ok
+        ? deepData.assessment.components.map((c) => `${c.name}: ${c.weighting}%`).join(", ")
+        : "0 components";
+      console.log(`[${i + 1}/${uniqueLinks.length}] (${pct}%) ${linkObj.code} -> ${compStr}`);
+      await sleep(DELAY_MS);
+    }
+
+    fs.writeFileSync(FINAL_PATH, JSON.stringify(deepModules, null, 2));
+    console.log(`\nSaved ${deepModules.length} modules to ${FINAL_PATH}`);
+  })();
+}

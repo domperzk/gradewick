@@ -1,0 +1,598 @@
+import { UI_STATE, getYear, persist } from '../state.js';
+import { gradeClass, gradeColor, hasEnteredMark } from '../calculations.js';
+import {
+  STANDARD_CATEGORIES,
+  catBadgeHtml,
+  daysUntilDate,
+  downloadFile,
+  escapeHTML,
+  fmtDate,
+  parseDate,
+} from '../utils.js';
+import { icon } from '../icons.js';
+import { closeOverlay, openOverlay } from '../ui/modal.js';
+import { showToast } from '../ui/toast.js';
+import { parseIcal } from './timetable.js';
+
+let _onMutate = null;
+let _onOpenCompEdit = null;
+let _examViewContext = null;
+
+function getFilterState(yid) {
+  if (!UI_STATE.assessmentsFilter[yid]) {
+    UI_STATE.assessmentsFilter[yid] = {
+      cat: 'all',
+      status: 'all',
+      mod: 'all',
+      q: '',
+      sort: 'date',
+    };
+  }
+  return UI_STATE.assessmentsFilter[yid];
+}
+
+export function setAssessmentFilter(yid, key, value) {
+  const st = getFilterState(yid);
+  st[key] = value;
+}
+
+export function buildAssessments(yr) {
+  if (!yr || !yr.modules || !yr.modules.length) {
+    return `<div class="empty-state-card">
+      <div class="empty-state-icon">${icon('clipboard', 22)}</div>
+      <div class="empty-state-title">No assessments yet</div>
+      <div class="empty-state-sub">Add modules and assessment components to track coursework deadlines, class tests, and exams here.</div>
+      <button type="button" class="btn btn-primary" data-action="open-add-module" data-yid="${escapeHTML(yr?.id || '')}">${icon('plus', 14)} Add module</button>
+    </div>`;
+  }
+
+  const allItems = [];
+  const customCats = new Set();
+
+  yr.modules.forEach((mod) => {
+    (mod.components || []).forEach((c) => {
+      const cat = c.category || 'Coursework';
+      if (!STANDARD_CATEGORIES.includes(cat)) customCats.add(cat);
+      const d = parseDate(c.date);
+      const rawMark = yr.marks?.[c.id];
+      const graded = hasEnteredMark(rawMark);
+      const daysUntil = d ? daysUntilDate(d) : null;
+      const isOverdue = !graded && daysUntil !== null && daysUntil < 0;
+      const isPending = !graded && daysUntil !== null && daysUntil >= 0;
+      allItems.push({
+        mod,
+        comp: c,
+        category: cat,
+        date: d,
+        mark: graded ? parseFloat(rawMark) : null,
+        graded,
+        daysUntil,
+        isOverdue,
+        isPending,
+      });
+    });
+  });
+
+  const gradedCount = allItems.filter((i) => i.graded).length;
+  const pendingCount = allItems.filter((i) => i.isPending).length;
+  const overdueCount = allItems.filter((i) => i.isOverdue).length;
+
+  const statsHtml = `
+    <div class="tt-stats">
+      <div class="tt-stat"><div class="tt-stat-lbl">Total</div><div class="tt-stat-val">${allItems.length}</div></div>
+      <div class="tt-stat"><div class="tt-stat-lbl">Graded</div><div class="tt-stat-val" style="color:var(--gn)">${gradedCount}</div></div>
+      <div class="tt-stat"><div class="tt-stat-lbl">Pending</div><div class="tt-stat-val" style="color:var(--accent-text)">${pendingCount}</div></div>
+      <div class="tt-stat"><div class="tt-stat-lbl">Overdue</div><div class="tt-stat-val" style="color:${overdueCount ? 'var(--red)' : 'var(--tx3)'}">${overdueCount}</div></div>
+    </div>`;
+
+  const f = getFilterState(yr.id);
+  const qLower = (f.q || '').trim().toLowerCase();
+
+  let items = allItems.filter((item) => {
+    if (f.mod !== 'all' && item.mod.id !== f.mod) return false;
+    if (f.cat !== 'all') {
+      if (f.cat === 'Other') {
+        if (item.category !== 'Other' && STANDARD_CATEGORIES.includes(item.category)) return false;
+      } else if (item.category !== f.cat) {
+        return false;
+      }
+    }
+    if (f.status === 'pending' && !item.isPending) return false;
+    if (f.status === 'overdue' && !item.isOverdue) return false;
+    if (f.status === 'graded' && !item.graded) return false;
+    if (f.status === 'nodate' && item.date) return false;
+    if (qLower) {
+      const hay = `${item.mod.code} ${item.mod.name} ${item.comp.name} ${item.comp.location || ''} ${item.category}`.toLowerCase();
+      if (!hay.includes(qLower)) return false;
+    }
+    return true;
+  });
+
+  items.sort((a, b) => {
+    if (f.sort === 'weight') return (b.comp.weight || 0) - (a.comp.weight || 0);
+    if (f.sort === 'module') return a.mod.code.localeCompare(b.mod.code) || a.comp.name.localeCompare(b.comp.name);
+    if (a.date && b.date) return a.date - b.date;
+    if (a.date) return -1;
+    if (b.date) return 1;
+    return a.mod.code.localeCompare(b.mod.code);
+  });
+
+  const catOptions = [
+    { val: 'all', label: 'All' },
+    { val: 'Exam', label: 'Exams' },
+    { val: 'Coursework', label: 'Coursework' },
+    { val: 'Essays', label: 'Essays' },
+    { val: 'Class Test', label: 'Class Tests' },
+    ...[...customCats].sort().map((c) => ({ val: c, label: c })),
+    { val: 'Other', label: 'Other' },
+  ];
+
+  const statusOptions = [
+    { val: 'all', label: 'All' },
+    { val: 'pending', label: 'Pending' },
+    { val: 'overdue', label: 'Overdue' },
+    { val: 'graded', label: 'Graded' },
+    { val: 'nodate', label: 'No date' },
+  ];
+
+  const modOptions = yr.modules
+    .map((m) => `<option value="${escapeHTML(m.id)}" ${f.mod === m.id ? 'selected' : ''}>${escapeHTML(m.code)} · ${escapeHTML(m.name)}</option>`)
+    .join('');
+
+  const toolbarHtml = `
+    <div class="section-toolbar">
+      <div class="section-toolbar-meta">Click any item to view details, or enter marks inline.</div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-ghost btn-sm" data-action="open-exam-import" data-yid="${escapeHTML(yr.id)}">
+          ${icon('upload', 14)} Import exam dates
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" data-action="export-assessments-ics" data-yid="${escapeHTML(yr.id)}">
+          ${icon('download', 14)} Export .ics
+        </button>
+      </div>
+    </div>`;
+
+  const filtersHtml = `
+    <div class="tt-filters-group">
+      <div class="tt-search-row">
+        <input type="search" class="form-inp tt-search-input" value="${escapeHTML(f.q)}" placeholder="Search assessments, modules, or venues…"
+               aria-label="Search assessments" data-action="assess-search" data-yid="${escapeHTML(yr.id)}" />
+        <select class="form-inp tt-select-sm" aria-label="Filter by module" data-action="assess-filter-select" data-key="mod" data-yid="${escapeHTML(yr.id)}">
+          <option value="all" ${f.mod === 'all' ? 'selected' : ''}>All modules</option>
+          ${modOptions}
+        </select>
+        <select class="form-inp tt-select-sm" aria-label="Sort assessments" data-action="assess-filter-select" data-key="sort" data-yid="${escapeHTML(yr.id)}">
+          <option value="date" ${f.sort === 'date' ? 'selected' : ''}>Sort: Date</option>
+          <option value="weight" ${f.sort === 'weight' ? 'selected' : ''}>Sort: Weight</option>
+          <option value="module" ${f.sort === 'module' ? 'selected' : ''}>Sort: Module</option>
+        </select>
+      </div>
+      <div class="tt-filters">
+        <span class="tt-filters-lbl">Category</span>
+        ${catOptions.map((c) => `
+          <button type="button" class="tt-flt ${f.cat === c.val ? 'active' : ''}"
+                  data-action="assess-filter-btn" data-key="cat" data-val="${escapeHTML(c.val)}" data-yid="${escapeHTML(yr.id)}">
+            ${escapeHTML(c.label)}
+          </button>
+        `).join('')}
+      </div>
+      <div class="tt-filters">
+        <span class="tt-filters-lbl">Status</span>
+        ${statusOptions.map((s) => `
+          <button type="button" class="tt-flt ${f.status === s.val ? 'active' : ''}"
+                  data-action="assess-filter-btn" data-key="status" data-val="${escapeHTML(s.val)}" data-yid="${escapeHTML(yr.id)}">
+            ${escapeHTML(s.label)}
+          </button>
+        `).join('')}
+      </div>
+    </div>`;
+
+  return `${statsHtml}${toolbarHtml}${filtersHtml}<div id="assess-list-${escapeHTML(yr.id)}">${buildAssessmentList(items, yr, f.sort)}</div>`;
+}
+
+function buildAssessmentList(items, yr, sortMode) {
+  if (!items.length) return '<div class="tt-empty">No assessments match your current filters.</div>';
+
+  const groups = new Map();
+  items.forEach((item) => {
+    let key = 'No date';
+    if (sortMode === 'module') key = `${item.mod.code} · ${item.mod.name}`;
+    else if (sortMode === 'weight') key = `${item.comp.weight}% weight`;
+    else if (item.date) key = item.date.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  });
+
+  let html = '';
+  for (const [grpLabel, gItems] of groups.entries()) {
+    html += `<div class="tt-grp">
+      <div class="tt-grp-hdr">
+        <span class="tt-month">${escapeHTML(grpLabel)}</span>
+        <span class="tt-line"></span>
+        <span class="tt-cnt">${gItems.length} item${gItems.length !== 1 ? 's' : ''}</span>
+      </div>`;
+
+    gItems.forEach((item) => {
+      const c = item.comp;
+      const sc = item.graded
+        ? 'done'
+        : item.isOverdue || (item.daysUntil !== null && item.daysUntil <= 7)
+          ? 'urgent'
+          : item.daysUntil !== null && item.daysUntil <= 14
+            ? 'soon'
+            : '';
+
+      const dateBlock = item.date
+        ? `<div class="tt-date"><div class="tt-day">${item.date.getDate()}</div><div class="tt-mon">${escapeHTML(item.date.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase())}</div></div>`
+        : '<div class="tt-date tt-tbd"><div class="tt-day">TBD</div><div class="tt-mon">No date</div></div>';
+
+      let cdHtml = '';
+      if (item.graded) {
+        cdHtml = '<span class="tt-cd graded">Graded</span>';
+      } else if (item.daysUntil !== null) {
+        const cls = item.daysUntil <= 7 ? 'urgent' : item.daysUntil <= 14 ? 'soon' : '';
+        const lbl = item.daysUntil === 0 ? 'Today' : item.daysUntil < 0 ? `Overdue ${Math.abs(item.daysUntil)}d` : `${item.daysUntil}d`;
+        cdHtml = `<span class="tt-cd ${cls}">${lbl}</span>`;
+      } else {
+        cdHtml = '<span class="tt-cd">No date</span>';
+      }
+
+      const chips = [];
+      if (c.time) chips.push(`<span class="tt-meta-chip">${icon('clock', 11)} ${escapeHTML(c.time)}${c.duration ? ` · ${escapeHTML(c.duration)}` : ''}</span>`);
+      if (c.readingTime) chips.push(`<span class="tt-meta-chip">${icon('bookOpen', 11)} ${escapeHTML(c.readingTime)} reading</span>`);
+      if (c.location) chips.push(`<span class="tt-meta-chip">${icon('mapPin', 11)} ${escapeHTML(c.location)}</span>`);
+      if (c.seat) chips.push(`<span class="tt-meta-chip">${icon('armchair', 11)} Seat ${escapeHTML(c.seat)}</span>`);
+      if (c.openBook === 'yes') chips.push(`<span class="tt-meta-chip is-open">${icon('check', 11)} Open book</span>`);
+      else if (c.openBook === 'no') chips.push(`<span class="tt-meta-chip is-closed">${icon('slash', 11)} Closed book</span>`);
+
+      html += `<div class="tt-item ${sc}">
+        <button type="button" class="tt-item-main-btn" data-action="open-exam-view" data-yid="${escapeHTML(yr.id)}" data-cid="${escapeHTML(c.id)}">
+          ${dateBlock}
+          <div class="tt-info">
+            <div class="tt-title">${escapeHTML(item.mod.name)}: ${escapeHTML(c.name)}</div>
+            <div class="tt-meta">
+              <span class="tt-mod">${escapeHTML(item.mod.code)}</span>
+              ${catBadgeHtml(c.category)}
+              <span class="tt-wt">${c.passFail ? 'Pass/Fail' : `${c.weight}%`}</span>
+              ${chips.join('')}
+            </div>
+          </div>
+        </button>
+        <div class="tt-right">
+          <input type="number" class="inp tt-inline-mark" min="0" max="100" step="0.1"
+                 placeholder="Mark" value="${item.graded ? escapeHTML(item.mark) : ''}"
+                 aria-label="Mark for ${escapeHTML(c.name)}"
+                 data-action="comp-mark-input" data-yid="${escapeHTML(yr.id)}" data-cid="${escapeHTML(c.id)}" />
+          ${cdHtml}
+          <button type="button" class="icon-btn" aria-label="Edit ${escapeHTML(c.name)}" title="Edit component"
+                  data-action="open-comp-edit" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(item.mod.id)}" data-cid="${escapeHTML(c.id)}">
+            ${icon('edit', 14)}
+          </button>
+        </div>
+      </div>`;
+    });
+
+    html += '</div>';
+  }
+  return html;
+}
+
+export function openExamView(yid, compId) {
+  const yr = getYear(yid);
+  if (!yr) return;
+  let mod = null;
+  let comp = null;
+  for (const m of yr.modules) {
+    const found = (m.components || []).find((c) => c.id === compId);
+    if (found) {
+      mod = m;
+      comp = found;
+      break;
+    }
+  }
+  if (!mod || !comp) return;
+  _examViewContext = { yid, modId: mod.id, compId };
+
+  const rawMark = yr.marks?.[compId];
+  const graded = hasEnteredMark(rawMark);
+  const d = parseDate(comp.date);
+  const du = d ? daysUntilDate(d) : null;
+
+  document.getElementById('ev-modbadge').textContent = mod.code;
+  document.getElementById('ev-catbadge').innerHTML = catBadgeHtml(comp.category);
+  document.getElementById('ev-title').textContent = `${mod.name}: ${comp.name}`;
+
+  const cdVal = document.getElementById('ev-cd-val');
+  const cdLbl = document.getElementById('ev-cd-lbl');
+  if (graded) {
+    cdVal.textContent = 'Graded';
+    cdVal.className = 'modal-cd-val done';
+    cdLbl.textContent = 'Status';
+  } else if (d) {
+    const txt = du < 0 ? `Overdue ${Math.abs(du)}d` : du === 0 ? 'Today' : `${du} days`;
+    const cls = du <= 7 ? 'urgent' : du <= 14 ? 'soon' : '';
+    cdVal.textContent = txt;
+    cdVal.className = `modal-cd-val ${cls}`;
+    cdLbl.textContent = du < 0 ? 'Status' : 'Time remaining';
+  } else {
+    cdVal.textContent = 'No date';
+    cdVal.className = 'modal-cd-val';
+    cdLbl.textContent = 'Schedule';
+  }
+
+  let grid = '';
+  if (comp.date) grid += `<div class="modal-det"><div class="modal-det-lbl">${icon('calendar', 12)} Date</div><div class="modal-det-val hl">${fmtDate(comp.date)}</div></div>`;
+  if (comp.time) grid += `<div class="modal-det"><div class="modal-det-lbl">${icon('clock', 12)} Time</div><div class="modal-det-val hl">${escapeHTML(comp.time)}</div></div>`;
+  if (comp.duration) grid += `<div class="modal-det"><div class="modal-det-lbl">${icon('clock', 12)} Duration</div><div class="modal-det-val">${escapeHTML(comp.duration)}</div></div>`;
+  if (comp.readingTime) grid += `<div class="modal-det"><div class="modal-det-lbl">${icon('bookOpen', 12)} Reading time</div><div class="modal-det-val">${escapeHTML(comp.readingTime)}</div></div>`;
+  if (comp.location) grid += `<div class="modal-det full"><div class="modal-det-lbl">${icon('mapPin', 12)} Venue</div><div class="modal-det-val">${escapeHTML(comp.location)}</div></div>`;
+  if (comp.seat) grid += `<div class="modal-det"><div class="modal-det-lbl">${icon('armchair', 12)} Seat</div><div class="modal-det-val hl">${escapeHTML(comp.seat)}</div></div>`;
+  if (comp.openBook) grid += `<div class="modal-det"><div class="modal-det-lbl">${icon('book', 12)} Open book</div><div class="modal-det-val">${comp.openBook === 'yes' ? 'Open book' : 'Closed book'}</div></div>`;
+  grid += `<div class="modal-det"><div class="modal-det-lbl">${icon('scale', 12)} Weight</div><div class="modal-det-val">${comp.passFail ? 'Pass / Fail' : `${comp.weight}% of module`}</div></div>`;
+  grid += `<div class="modal-det"><div class="modal-det-lbl">${icon('layers', 12)} CATS</div><div class="modal-det-val">${mod.cats} CATS</div></div>`;
+  grid += `<div class="modal-det full" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+    <div><div class="modal-det-lbl">Details</div><div class="muted-note">Update date, time, venue, weight, or exam options</div></div>
+    <button type="button" class="btn btn-ghost btn-sm" id="evEditCompBtn">${icon('edit', 13)} Edit component</button>
+  </div>`;
+  document.getElementById('ev-grid').innerHTML = grid;
+
+  const markSection = document.getElementById('ev-mark');
+  const mv = graded ? parseFloat(rawMark) : null;
+  const col = mv !== null ? gradeColor(mv) : 'var(--tx3)';
+  markSection.innerHTML = `
+    ${mv !== null ? `<div style="display:flex;align-items:baseline;gap:12px;margin-bottom:12px">
+      <div class="modal-mark-big" style="color:${col}">${mv.toFixed(1)}%</div>
+      <div style="font-weight:700;color:${col}">${escapeHTML(gradeClass(mv))}</div>
+    </div>` : ''}
+    <div class="ev-mark-editor">
+      <label for="ev-quick-mark" class="sr-only">Mark percentage</label>
+      <input type="number" id="ev-quick-mark" class="form-inp form-inp-mono form-inp-narrow" min="0" max="100" step="0.1" placeholder="Enter mark %" value="${graded ? escapeHTML(rawMark) : ''}" />
+      <button type="button" class="btn btn-primary btn-sm" id="evSaveMarkBtn">Save mark</button>
+      ${graded ? '<button type="button" class="btn btn-ghost btn-sm" id="evClearMarkBtn">Clear</button>' : ''}
+    </div>
+  `;
+
+  openOverlay('examViewOverlay');
+}
+
+// ── Export Assessments to .ics ──────────────────────────────────────────────
+function pad2(n) { return String(n).padStart(2, '0'); }
+
+function escapeIcsText(s) {
+  return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+}
+
+export function exportAssessmentsIcs(yid) {
+  const yr = getYear(yid);
+  if (!yr) return;
+
+  const dated = [];
+  yr.modules.forEach((mod) => {
+    (mod.components || []).forEach((c) => {
+      const d = parseDate(c.date);
+      if (d) dated.push({ mod, comp: c, date: d });
+    });
+  });
+
+  if (!dated.length) {
+    showToast('Add dates to your assessments before exporting to .ics.');
+    return;
+  }
+
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Gradewick//Warwick Assessments//EN',
+    'CALSCALE:GREGORIAN',
+  ];
+
+  dated.forEach(({ mod, comp, date }) => {
+    const y = date.getFullYear();
+    const m = pad2(date.getMonth() + 1);
+    const day = pad2(date.getDate());
+    const uid = `gradewick-${comp.id}@gradewick.local`;
+    lines.push('BEGIN:VEVENT');
+    lines.push(`UID:${uid}`);
+    lines.push(`DTSTAMP:${stamp}`);
+
+    const timeMatch = String(comp.time || '').match(/^(\d{1,2}):(\d{2})/);
+    if (timeMatch) {
+      const sh = parseInt(timeMatch[1], 10);
+      const sm = parseInt(timeMatch[2], 10);
+      let durMins = 120;
+      const durH = String(comp.duration || '').match(/(\d+)\s*h/i);
+      const durM = String(comp.duration || '').match(/(\d+)\s*m/i);
+      if (durH || durM) {
+        durMins = (durH ? parseInt(durH[1], 10) * 60 : 0) + (durM ? parseInt(durM[1], 10) : 0);
+      }
+      const startDate = new Date(y, date.getMonth(), date.getDate(), sh, sm, 0);
+      const endDate = new Date(startDate.getTime() + Math.max(30, durMins) * 60000);
+      lines.push(`DTSTART:${y}${m}${day}T${pad2(startDate.getHours())}${pad2(startDate.getMinutes())}00`);
+      lines.push(`DTEND:${endDate.getFullYear()}${pad2(endDate.getMonth() + 1)}${pad2(endDate.getDate())}T${pad2(endDate.getHours())}${pad2(endDate.getMinutes())}00`);
+    } else {
+      const nextDay = new Date(y, date.getMonth(), date.getDate() + 1);
+      lines.push(`DTSTART;VALUE=DATE:${y}${m}${day}`);
+      lines.push(`DTEND;VALUE=DATE:${nextDay.getFullYear()}${pad2(nextDay.getMonth() + 1)}${pad2(nextDay.getDate())}`);
+    }
+
+    lines.push(`SUMMARY:${escapeIcsText(`${mod.code}: ${comp.name} (${comp.weight}%)`)}`);
+    if (comp.location) lines.push(`LOCATION:${escapeIcsText(comp.location)}`);
+    const descParts = [
+      `Module: ${mod.code} ${mod.name}`,
+      `Category: ${comp.category || 'Coursework'}`,
+      `Weight: ${comp.weight}%`,
+      comp.seat ? `Seat: ${comp.seat}` : '',
+      comp.readingTime ? `Reading time: ${comp.readingTime}` : '',
+      comp.openBook === 'yes' ? 'Open book' : comp.openBook === 'no' ? 'Closed book' : '',
+    ].filter(Boolean);
+    lines.push(`DESCRIPTION:${escapeIcsText(descParts.join('\n'))}`);
+    lines.push('END:VEVENT');
+  });
+
+  lines.push('END:VCALENDAR');
+  const slug = yr.label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  downloadFile(`gradewick-${slug}-assessments.ics`, lines.join('\r\n'), 'text/calendar;charset=utf-8');
+  showToast(`Exported ${dated.length} dated assessment${dated.length !== 1 ? 's' : ''} to .ics.`);
+}
+
+// ── Import Exam Timetable (.csv / .ics) ─────────────────────────────────────
+function parseCsvLine(text) {
+  const res = [];
+  let cur = '';
+  let inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '"' && text[i + 1] === '"') { cur += '"'; i++; }
+    else if (ch === '"') inQ = !inQ;
+    else if (ch === ',' && !inQ) { res.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  res.push(cur);
+  return res;
+}
+
+function importExamFileForYear(yid, file) {
+  const yr = getYear(yid);
+  const statusEl = document.getElementById('examImportStatus');
+  if (!yr || !file) return;
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const text = String(e.target?.result || '');
+    const examByCode = new Map();
+
+    if (text.includes('BEGIN:VCALENDAR')) {
+      const events = parseIcal(text);
+      events.forEach((ev) => {
+        if (!ev.start || !ev.summary) return;
+        const m = ev.summary.match(/\b([A-Z]{2,4}\d{2,4}(?:-\d+)?)\b/i);
+        if (!m) return;
+        const code = m[1].toUpperCase();
+        const base = code.split('-')[0];
+        const y = ev.start.getFullYear();
+        const mo = pad2(ev.start.getMonth() + 1);
+        const da = pad2(ev.start.getDate());
+        const time = `${pad2(ev.start.getHours())}:${pad2(ev.start.getMinutes())}`;
+        let duration = '';
+        if (ev.end) {
+          const mins = Math.round((ev.end - ev.start) / 60000);
+          if (mins > 0) duration = `${Math.floor(mins / 60)}h ${mins % 60}m`;
+        }
+        const entry = { date: `${y}-${mo}-${da}`, time, duration, location: ev.location || '' };
+        examByCode.set(code, entry);
+        if (!examByCode.has(base)) examByCode.set(base, entry);
+      });
+    } else {
+      const lines = text.replace(/\r/g, '').split('\n');
+      let started = false;
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const cols = parseCsvLine(line);
+        if (cols[0]?.trim().toLowerCase() === 'module code') { started = true; continue; }
+        if (!started || cols.length < 7) continue;
+        const rawCode = cols[0].trim().toUpperCase();
+        const rawTitle = (cols[2] || '').trim();
+        if (!rawCode || rawTitle.toLowerCase().includes('resit')) continue;
+        const rawDate = (cols[4] || '').trim();
+        let date = rawDate;
+        if (rawDate.includes('/')) {
+          const p = rawDate.split('/');
+          if (p.length === 3) date = `${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
+        }
+        const time = (cols[5] || '').trim();
+        let duration = (cols[6] || '').trim();
+        if (duration.includes(':')) {
+          const [h, m] = duration.split(':');
+          duration = `${parseInt(h, 10)}h ${parseInt(m, 10)}m`;
+        }
+        const location = (cols[8] || cols[7] || '').trim();
+        const entry = { date, time, duration, location };
+        examByCode.set(rawCode, entry);
+        const base = rawCode.split('-')[0];
+        if (!examByCode.has(base)) examByCode.set(base, entry);
+      }
+    }
+
+    let matched = 0;
+    yr.modules.forEach((mod) => {
+      const code = mod.code.toUpperCase();
+      const entry = examByCode.get(code) || examByCode.get(code.split('-')[0]);
+      if (!entry) return;
+      (mod.components || []).forEach((c) => {
+        const isExam = c.category === 'Exam' || (c.name || '').toLowerCase().includes('exam');
+        if (!isExam) return;
+        c.date = entry.date || c.date;
+        c.time = entry.time || c.time;
+        c.duration = entry.duration || c.duration;
+        c.location = entry.location || c.location;
+        matched++;
+      });
+    });
+
+    if (matched === 0) {
+      if (statusEl) statusEl.innerHTML = '<span style="color:var(--am)">No matching exam components found in this year. Check that your module codes match the file.</span>';
+      return;
+    }
+
+    persist();
+    _onMutate?.(yid);
+    if (statusEl) statusEl.innerHTML = `<span style="color:var(--gn)">Updated ${matched} exam component${matched !== 1 ? 's' : ''}.</span>`;
+    showToast(`Updated ${matched} exam date${matched !== 1 ? 's' : ''}.`);
+    setTimeout(() => closeOverlay('examImportOverlay'), 700);
+  };
+  reader.readAsText(file);
+}
+
+export function openExamImport(yid) {
+  document.getElementById('examImportYid').value = yid;
+  const st = document.getElementById('examImportStatus');
+  if (st) st.textContent = '';
+  const inp = document.getElementById('examImportFileInput');
+  if (inp) inp.value = '';
+  openOverlay('examImportOverlay');
+}
+
+export function initAssessmentsView({ onMutate, onOpenCompEdit }) {
+  _onMutate = onMutate;
+  _onOpenCompEdit = onOpenCompEdit;
+
+  document.getElementById('examViewOverlay')?.addEventListener('click', (e) => {
+    if (e.target.closest('#evEditCompBtn') && _examViewContext) {
+      const ctx = _examViewContext;
+      closeOverlay('examViewOverlay');
+      _onOpenCompEdit?.(ctx.yid, ctx.modId, ctx.compId);
+      return;
+    }
+    if (e.target.closest('#evSaveMarkBtn') && _examViewContext) {
+      const yr = getYear(_examViewContext.yid);
+      const val = document.getElementById('ev-quick-mark')?.value.trim() ?? '';
+      if (!yr) return;
+      if (val === '') delete yr.marks[_examViewContext.compId];
+      else {
+        const n = parseFloat(val);
+        if (Number.isFinite(n)) yr.marks[_examViewContext.compId] = Math.min(100, Math.max(0, n));
+      }
+      persist();
+      _onMutate?.(yr.id);
+      closeOverlay('examViewOverlay');
+      showToast('Mark updated.');
+      return;
+    }
+    if (e.target.closest('#evClearMarkBtn') && _examViewContext) {
+      const yr = getYear(_examViewContext.yid);
+      if (!yr) return;
+      delete yr.marks[_examViewContext.compId];
+      persist();
+      _onMutate?.(yr.id);
+      closeOverlay('examViewOverlay');
+      showToast('Mark cleared.');
+    }
+  });
+
+  document.getElementById('examImportFileInput')?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    const yid = document.getElementById('examImportYid')?.value;
+    if (file && yid) importExamFileForYear(yid, file);
+  });
+}

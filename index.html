@@ -3,465 +3,762 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gradewick</title>
-  
-  <link rel="icon" type="image/png" href="favicon-32x32.png">
-  
+  <title>Gradewick — University of Warwick Grade Tracker</title>
+  <link rel="icon" type="image/png" href="favicon-32x32.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Lora:ital,wght@0,400;1,400;1,600&display=swap" rel="stylesheet" />
-  
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
 
-<button class="hamburger" onclick="toggleSidebar(event)" aria-label="Open menu" aria-expanded="false">☰</button>
-<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+<button type="button" class="hamburger" id="hamburgerBtn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="sidebar">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+</button>
+<div class="sidebar-overlay" id="sidebarOverlay" aria-hidden="true"></div>
 
-<aside class="sidebar" id="sidebar">
+<aside class="sidebar" id="sidebar" aria-label="Primary navigation">
   <div class="sidebar-logo">
-    <div class="wordmark">Grade<em>wick</em></div>
-    <div class="sub" id="logoSub">Your academic journey</div>
+    <div class="wordmark">Grade<span class="wordmark-accent">wick</span></div>
+    <div class="sub" id="logoSub">University of Warwick</div>
   </div>
+
+  <div class="sidebar-search-wrap">
+    <button type="button" class="cmd-trigger-btn" id="cmdTriggerBtn" aria-label="Open quick jump palette">
+      <span class="cmd-trigger-left">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span>Quick jump…</span>
+      </span>
+      <kbd class="kbd-hint" id="cmdKbdHint">⌘K</kbd>
+    </button>
+  </div>
+
   <div class="sidebar-middle">
     <div class="sidebar-years">
       <div class="sidebar-section-label">Academic years</div>
       <div id="yearsNav"></div>
     </div>
-    <nav class="sidebar-nav" id="sidebarNav"></nav>
+    <div class="sidebar-nav-section">
+      <div class="sidebar-section-label" id="sidebarNavYearLabel">Active year</div>
+      <nav class="sidebar-nav" id="sidebarNav" aria-label="Year views"></nav>
+    </div>
   </div>
+
   <div class="sidebar-footer">
-    <button class="nav-btn" onclick="cpShowOnboarding()">
-      <div class="nav-btn-left"><span class="nav-icon">🎓</span> <span class="nav-lbl">Set up my course</span></div>
+    <button type="button" class="nav-btn" data-action="open-onboarding">
+      <span class="nav-btn-left">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5"/></svg>
+        </span>
+        <span class="nav-lbl">Course Setup</span>
+      </span>
     </button>
-    <button class="nav-btn" onclick="openDataPrivacy()">
-      <div class="nav-btn-left"><span class="nav-icon">💾</span> <span class="nav-lbl">Data &amp; Privacy</span></div>
+    <button type="button" class="nav-btn" data-action="open-data-privacy">
+      <span class="nav-btn-left">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>
+        </span>
+        <span class="nav-lbl">Data &amp; Privacy</span>
+      </span>
     </button>
-    <button class="nav-btn" onclick="openSupport()">
-      <div class="nav-btn-left"><span class="nav-icon">💬</span> <span class="nav-lbl">Feedback &amp; Support</span></div>
+    <button type="button" class="nav-btn" data-action="open-support">
+      <span class="nav-btn-left">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </span>
+        <span class="nav-lbl">Feedback &amp; Support</span>
+      </span>
     </button>
-    <button class="nav-btn" onclick="openHelp()">
-      <div class="nav-btn-left"><span class="nav-icon">❓</span> <span class="nav-lbl">Help &amp; FAQ</span></div>
+    <button type="button" class="nav-btn" data-action="open-help">
+      <span class="nav-btn-left">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </span>
+        <span class="nav-lbl">Help &amp; FAQ</span>
+      </span>
     </button>
-    <button class="nav-btn" onclick="openEditSettings()">
-      <div class="nav-btn-left"><span class="nav-icon">⚙</span> <span class="nav-lbl">Settings</span></div>
+    <button type="button" class="nav-btn" data-action="open-settings">
+      <span class="nav-btn-left">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </span>
+        <span class="nav-lbl">Settings</span>
+      </span>
     </button>
-    <div class="sidebar-credit">Made by Kuku Dompreh @domperzk</div>
+    <div class="sidebar-credit">Built by Kuku Dompreh (@domperzk)</div>
   </div>
 </aside>
 
-<main class="main">
+<main class="main" id="mainContent">
   <div class="wrap">
-    <div class="page-header">
+    <header class="page-header">
       <div class="page-header-left">
         <div class="eyebrow" id="hdrEyebrow">Gradewick</div>
         <h1 id="hdrTitle">Dashboard</h1>
       </div>
       <div class="page-header-right">
-        <div class="autosave-indicator" id="autosaveIndicator">
-          <span class="autosave-dot"></span>
-          <span class="autosave-lbl">All changes saved</span>
+        <button type="button" class="btn btn-ghost btn-sm no-print" data-action="print-transcript" title="Print or save academic transcript as PDF">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          <span>Transcript</span>
+        </button>
+        <div class="autosave-indicator" id="autosaveIndicator" aria-live="polite">
+          <span class="autosave-dot" aria-hidden="true"></span>
+          <span class="autosave-lbl">Saved locally</span>
         </div>
       </div>
-    </div>
+    </header>
     <div id="yearPanes"></div>
   </div>
 </main>
 
-<div class="overlay" id="settingsOverlay" onclick="closeOverlay('settingsOverlay',event)">
-  <div class="modal" onclick="event.stopPropagation()">
+<!-- ── PRINT TRANSCRIPT CONTAINER (visible only in @media print) ── -->
+<section class="print-transcript" id="printTranscript" aria-hidden="true"></section>
+
+<!-- ── SETTINGS MODAL ── -->
+<div class="overlay" id="settingsOverlay" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+  <div class="modal modal-wide">
     <div class="modal-hdr">
-      <button class="modal-close" aria-label="Close" onclick="closeOverlayDirect('settingsOverlay')">✕</button>
-      <div style="font-family:var(--fm);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx3);margin-bottom:6px">Preferences</div>
-      <div style="font-family:var(--fd);font-size:20px;font-weight:800">Settings</div>
+      <button type="button" class="modal-close" data-close-overlay="settingsOverlay" aria-label="Close settings">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="modal-eyebrow">Preferences</div>
+      <h2 class="modal-title" id="settingsModalTitle">Settings</h2>
     </div>
     <div class="modal-body">
       <div class="settings-section-title">Profile</div>
-      <div class="form-row"><label for="cfg-name">Your name</label><input class="form-inp" id="cfg-name" placeholder="e.g. Alex" /></div>
-      <div class="form-row"><label for="cfg-uni">University</label><input class="form-inp" id="cfg-uni" placeholder="e.g. University of Warwick" /></div>
-      <div class="form-row"><label for="cfg-dept">Department / Faculty</label><input class="form-inp" id="cfg-dept" placeholder="e.g. Department of Computer Science" /></div>
-      <div class="form-row" style="margin-bottom:24px"><label for="cfg-code">Degree code</label><input class="form-inp" id="cfg-code" placeholder="e.g. G406" /></div>
+      <div class="form-grid-2">
+        <div class="form-row"><label for="cfg-name">Name</label><input class="form-inp" id="cfg-name" placeholder="e.g. Alex" /></div>
+        <div class="form-row"><label for="cfg-code">UCAS / Degree code</label><input class="form-inp form-inp-mono" id="cfg-code" placeholder="e.g. G406" /></div>
+      </div>
+      <div class="form-row"><label for="cfg-uni">University</label><input class="form-inp" id="cfg-uni" placeholder="University of Warwick" /></div>
+      <div class="form-row"><label for="cfg-dept">Department</label><input class="form-inp" id="cfg-dept" placeholder="e.g. Computer Science" /></div>
+
       <div class="settings-section-title">Appearance</div>
       <div class="toggle-row">
-        <div><div class="toggle-label">Dark mode</div><div class="toggle-sub">Easy on the eyes for late-night revision</div></div>
-        <label class="toggle-switch" for="cfg-dark"><input type="checkbox" id="cfg-dark" aria-label="Dark mode" onchange="applyDarkMode(this.checked)" /><span class="toggle-track"></span></label>
+        <div>
+          <div class="toggle-label">Dark mode</div>
+          <div class="toggle-sub">Use a dark surface palette across all views</div>
+        </div>
+        <label class="toggle-switch" for="cfg-dark">
+          <input type="checkbox" id="cfg-dark" aria-label="Dark mode" />
+          <span class="toggle-track"></span>
+        </label>
       </div>
       <div class="toggle-row">
-        <div><div class="toggle-label">Compact layout</div><div class="toggle-sub">Tighter spacing, more content at once</div></div>
-        <label class="toggle-switch" for="cfg-compact"><input type="checkbox" id="cfg-compact" aria-label="Compact layout" onchange="applyDensity(this.checked?'compact':'normal')" /><span class="toggle-track"></span></label>
+        <div>
+          <div class="toggle-label">Compact layout</div>
+          <div class="toggle-sub">Tighter row and card spacing</div>
+        </div>
+        <label class="toggle-switch" for="cfg-compact">
+          <input type="checkbox" id="cfg-compact" aria-label="Compact layout" />
+          <span class="toggle-track"></span>
+        </label>
       </div>
-      <div style="margin-top:20px">
-        <div style="font-family:var(--fm);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx3);margin-bottom:10px">Accent colour</div>
-        <div class="colour-swatches" id="colourSwatches"></div>
-        <div class="custom-colour-row" style="margin-top:12px">
-          <input type="color" class="colour-picker-input" id="cfg-customColour" aria-label="Pick a custom accent colour" title="Pick a custom colour" oninput="applyCustomColour(this.value)" />
-          <div><div style="font-family:var(--fd);font-size:12px;font-weight:700;color:var(--tx)">Custom colour</div><div style="font-family:var(--fm);font-size:10px;color:var(--tx4)">Click to pick any accent colour</div></div>
+
+      <div class="form-row">
+        <label>Accent colour</label>
+        <div class="colour-swatches" id="colourSwatches" role="radiogroup" aria-label="Accent colour presets"></div>
+        <div class="custom-colour-row">
+          <input type="color" class="colour-picker-input" id="cfg-customColour" aria-label="Choose custom accent colour" />
+          <div>
+            <div class="custom-colour-title">Custom colour</div>
+            <div class="custom-colour-sub">Contrast adjusts automatically for light and dark themes</div>
+          </div>
         </div>
       </div>
-      <div class="settings-section-title">Grading scale</div>
+
+      <div class="settings-section-title">Grading Scale &amp; Boundaries</div>
       <div class="form-row">
-        <label for="cfg-gradeScale">Grade scale</label>
-        <select class="form-inp" id="cfg-gradeScale" onchange="applyGradeScale(this.value)">
-          <option value="uk-honours">UK Honours (First/2:1/2:2/Third/Fail)</option>
-          <option value="uk-postgrad">UK Postgraduate (Distinction/Merit/Pass/Fail)</option>
-          <option value="percentage-only">Percentage only (no classification)</option>
+        <label for="cfg-gradeScale">Classification scale</label>
+        <select class="form-inp" id="cfg-gradeScale">
+          <option value="uk-honours">UK Honours (First / 2:1 / 2:2 / Third / Fail)</option>
+          <option value="uk-postgrad">UK Postgraduate (Distinction / Merit / Pass / Fail)</option>
+          <option value="percentage-only">Percentage only (no classifications)</option>
         </select>
       </div>
-      <div class="settings-section-title">Your Data</div>
-      <p style="font-family:var(--fm);font-size:11px;color:var(--tx3);margin-bottom:14px;line-height:1.6">Manage exports, imports, and your privacy from the dedicated <strong>Data &amp; Privacy</strong> section in the sidebar.</p>
-      <button class="btn btn-ghost" onclick="closeOverlayDirect('settingsOverlay');openDataPrivacy()">
-        💾 Go to Data &amp; Privacy
-      </button>
-      <div style="margin-top:24px;display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn btn-primary" onclick="saveSettings()">Save settings</button>
-        <button class="btn btn-ghost" onclick="closeOverlayDirect('settingsOverlay')">Cancel</button>
+      <div id="customBoundariesWrap" class="boundaries-editor"></div>
+
+      <div class="settings-section-title">Storage &amp; Backups</div>
+      <p class="modal-hint-text">Export spreadsheets, restore JSON backups, or reset data in <strong>Data &amp; Privacy</strong>.</p>
+      <button type="button" class="btn btn-ghost btn-sm" id="settingsGoDataBtn">Open Data &amp; Privacy</button>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="settingsSaveBtn">Save changes</button>
+        <button type="button" class="btn btn-ghost" id="settingsCancelBtn">Cancel</button>
       </div>
     </div>
   </div>
 </div>
 
-<div class="overlay" id="yearEditOverlay" onclick="closeOverlay('yearEditOverlay',event)">
-  <div class="modal" onclick="event.stopPropagation()">
+<!-- ── YEAR EDIT MODAL ── -->
+<div class="overlay" id="yearEditOverlay" role="dialog" aria-modal="true" aria-labelledby="yearEditTitle">
+  <div class="modal">
     <div class="modal-hdr">
-      <button class="modal-close" aria-label="Close" onclick="closeOverlayDirect('yearEditOverlay')">✕</button>
-      <div style="font-family:var(--fm);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx3);margin-bottom:6px" id="yearEditEyebrow">Add Year</div>
-      <div style="font-family:var(--fd);font-size:20px;font-weight:800" id="yearEditTitle">New Academic Year</div>
+      <button type="button" class="modal-close" data-close-overlay="yearEditOverlay" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="modal-eyebrow" id="yearEditEyebrow">Add Year</div>
+      <h2 class="modal-title" id="yearEditTitle">New Academic Year</h2>
     </div>
     <div class="modal-body">
-      <div class="form-row"><label for="ye-label">Year label</label><input class="form-inp" id="ye-label" placeholder="Year 1" /></div>
-      <div class="form-row"><label for="ye-acyr">Academic year (e.g. 2025/26)</label><input class="form-inp" id="ye-acyr" placeholder="2025/26" /></div>
+      <div class="form-row"><label for="ye-label">Year label</label><input class="form-inp" id="ye-label" placeholder="e.g. Year 1" /></div>
+      <div class="form-row"><label for="ye-acyr">Academic year</label><input class="form-inp form-inp-mono" id="ye-acyr" placeholder="e.g. 2026/27" /></div>
       <div class="form-row">
-        <label for="ye-weighting">How much this year counts (%)</label>
-        <input class="form-inp" id="ye-weighting" type="number" min="0" max="100" placeholder="e.g. 0, 30, 70" />
-        <div style="font-family:var(--fm);font-size:10px;color:var(--tx4);margin-top:4px">How much this year counts towards your final degree. E.g. Year 1 = 0%, Year 2 = 30%, Year 3 = 70%.</div>
+        <label for="ye-weighting">Degree weighting (%)</label>
+        <input class="form-inp form-inp-mono" id="ye-weighting" type="number" min="0" max="100" step="1" placeholder="e.g. 0, 30, 70" />
+        <div class="form-help">Share of your final degree classification (for example, Year 1 = 0%, Year 2 = 30%, Year 3 = 70%).</div>
       </div>
-      <div style="margin-top:4px;display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn btn-primary" onclick="saveYearEdit()">Save</button>
-        <button class="btn btn-ghost" onclick="closeOverlayDirect('yearEditOverlay')">Cancel</button>
-        <button class="btn btn-danger" id="deleteYearBtn" onclick="deleteCurrentYear()" style="display:none">🗑 Delete year</button>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="yearSaveBtn">Save year</button>
+        <button type="button" class="btn btn-ghost" data-close-overlay="yearEditOverlay">Cancel</button>
+        <button type="button" class="btn btn-danger modal-action-end" id="deleteYearBtn">Delete year</button>
       </div>
     </div>
   </div>
 </div>
 
-<div class="overlay" id="tabEditOverlay" onclick="closeOverlay('tabEditOverlay',event)">
-  <div class="modal" onclick="event.stopPropagation()">
+<!-- ── TAB RENAME MODAL ── -->
+<div class="overlay" id="tabEditOverlay" role="dialog" aria-modal="true" aria-labelledby="tabEditTitle">
+  <div class="modal">
     <div class="modal-hdr">
-      <button class="modal-close" aria-label="Close" onclick="closeOverlayDirect('tabEditOverlay')">✕</button>
-      <div style="font-family:var(--fm);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx3);margin-bottom:6px">Rename section</div>
-      <div style="font-family:var(--fd);font-size:20px;font-weight:800">What would you like to call this section?</div>
+      <button type="button" class="modal-close" data-close-overlay="tabEditOverlay" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="modal-eyebrow">Rename Section</div>
+      <h2 class="modal-title" id="tabEditTitle">Rename navigation item</h2>
     </div>
     <div class="modal-body">
       <input type="hidden" id="te-key" />
       <div class="form-row"><label for="te-name">Section name</label><input class="form-inp" id="te-name" placeholder="e.g. Dashboard" /></div>
-      <div style="margin-top:4px;display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn btn-primary" onclick="saveTabEdit()">Save Name</button>
-        <button class="btn btn-ghost" onclick="closeOverlayDirect('tabEditOverlay')">Cancel</button>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="tabSaveBtn">Save name</button>
+        <button type="button" class="btn btn-ghost" data-close-overlay="tabEditOverlay">Cancel</button>
       </div>
     </div>
   </div>
 </div>
 
-<div class="overlay" id="modEditOverlay" onclick="closeOverlay('modEditOverlay',event)">
-  <div class="modal" onclick="event.stopPropagation()">
+<!-- ── MODULE EDIT / CATALOGUE MODAL ── -->
+<div class="overlay" id="modEditOverlay" role="dialog" aria-modal="true" aria-labelledby="modEditTitle">
+  <div class="modal modal-wide">
     <div class="modal-hdr">
-      <button class="modal-close" aria-label="Close" onclick="closeOverlayDirect('modEditOverlay')">✕</button>
-      <div style="font-family:var(--fm);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx3);margin-bottom:6px" id="modEditEyebrow">Module</div>
-      <div style="font-family:var(--fd);font-size:20px;font-weight:800" id="modEditTitle">Add Module</div>
+      <button type="button" class="modal-close" data-close-overlay="modEditOverlay" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="modal-eyebrow" id="modEditEyebrow">Module</div>
+      <h2 class="modal-title" id="modEditTitle">Add Module</h2>
     </div>
     <div class="modal-body">
-      <div style="display:grid;grid-template-columns:120px 1fr;gap:10px;margin-bottom:14px">
-        <div class="form-row" style="margin:0"><label for="me-code">Module code</label><input class="form-inp" id="me-code" placeholder="CS118" list="module-codes-list" autocomplete="off" /></div>
-        <div class="form-row" style="margin:0"><label for="me-name">Module name</label><input class="form-inp" id="me-name" placeholder="Module Name" list="module-names-list" autocomplete="off" /></div>
+      <div id="modCatalogueSection" class="mod-catalogue-box">
+        <div class="form-row">
+          <label for="me-catalogue-search">Search Warwick module catalogue</label>
+          <div class="search-input-wrap">
+            <svg class="search-input-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input class="form-inp form-inp-search" id="me-catalogue-search" placeholder="Search by code, title, or department (e.g. CS118, Economics, Linear Algebra)…" autocomplete="off" />
+          </div>
+          <div class="catalogue-results" id="me-catalogue-results" role="listbox" aria-label="Matching Warwick modules"></div>
+        </div>
+        <div id="me-catalogue-preview" class="catalogue-preview" hidden></div>
       </div>
-      <div class="form-row"><label for="me-cats">Credits (CATS)</label><input class="form-inp" id="me-cats" type="number" min="0" max="120" placeholder="15" style="width:100px" /><div style="font-family:var(--fm);font-size:10px;color:var(--tx4);margin-top:4px">e.g. 15 credits (15 CATS at Warwick)</div></div>
-      <div style="margin-top:4px;display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn btn-primary" onclick="saveModEdit()">Save module</button>
-        <button class="btn btn-ghost" onclick="closeOverlayDirect('modEditOverlay')">Cancel</button>
-        <button class="btn btn-danger" id="deleteModBtn" onclick="deleteCurrentMod()" style="display:none">Delete module</button>
-      </div>
-    </div>
-  </div>
-</div>
 
-<div class="overlay" id="compEditOverlay" onclick="closeOverlay('compEditOverlay',event)">
-  <div class="modal" onclick="event.stopPropagation()">
-    <div class="modal-hdr">
-      <button class="modal-close" aria-label="Close" onclick="closeOverlayDirect('compEditOverlay')">✕</button>
-      <div style="font-family:var(--fm);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx3);margin-bottom:6px">Assessment component</div>
-      <div style="font-family:var(--fd);font-size:20px;font-weight:800" id="compEditTitle">Add Component</div>
-    </div>
-    <div class="modal-body">
-      <div class="form-row"><label for="ce-name">Component name</label><input class="form-inp" id="ce-name" placeholder="e.g. Exam, Coursework 1, Group Report" /></div>
+      <div class="form-grid-code-name">
+        <div class="form-row"><label for="me-code">Module code</label><input class="form-inp form-inp-mono" id="me-code" placeholder="e.g. CS118-15" autocomplete="off" /></div>
+        <div class="form-row"><label for="me-name">Module title</label><input class="form-inp" id="me-name" placeholder="e.g. Programming for Computer Scientists" autocomplete="off" /></div>
+      </div>
       <div class="form-row">
-        <label for="ce-category">Assessment category</label>
+        <label for="me-cats">Credits (CATS)</label>
+        <input class="form-inp form-inp-mono form-inp-narrow" id="me-cats" type="number" min="0" max="180" step="0.5" placeholder="15" />
+        <div class="form-help">Standard Warwick modules are 15 or 30 CATS.</div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="modSaveBtn">Save module</button>
+        <button type="button" class="btn btn-ghost" data-close-overlay="modEditOverlay">Cancel</button>
+        <button type="button" class="btn btn-danger modal-action-end" id="deleteModBtn">Delete module</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── COMPONENT EDIT MODAL ── -->
+<div class="overlay" id="compEditOverlay" role="dialog" aria-modal="true" aria-labelledby="compEditTitle">
+  <div class="modal">
+    <div class="modal-hdr">
+      <button type="button" class="modal-close" data-close-overlay="compEditOverlay" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="modal-eyebrow">Assessment Component</div>
+      <h2 class="modal-title" id="compEditTitle">Add Component</h2>
+    </div>
+    <div class="modal-body">
+      <div class="form-row"><label for="ce-name">Component name</label><input class="form-inp" id="ce-name" placeholder="e.g. Summer Exam, Coursework 1, Lab Report" /></div>
+      <div class="form-row">
+        <label>Category</label>
         <div class="cat-selector" id="catSelector">
-          <button type="button" class="cat-sel-btn" data-cat="Exam"       onclick="selectCat(this)">📋 Exam</button>
-          <button type="button" class="cat-sel-btn" data-cat="Coursework" onclick="selectCat(this)">📝 Coursework</button>
-          <button type="button" class="cat-sel-btn" data-cat="Essays"     onclick="selectCat(this)">📄 Essays</button>
-          <button type="button" class="cat-sel-btn" data-cat="Class Test" onclick="selectCat(this)">✏ Class Test</button>
-          <button type="button" class="cat-sel-btn" data-cat="Other"      onclick="selectCat(this)">📦 Other</button>
+          <button type="button" class="cat-sel-btn" data-cat="Exam">Exam</button>
+          <button type="button" class="cat-sel-btn" data-cat="Coursework">Coursework</button>
+          <button type="button" class="cat-sel-btn" data-cat="Essays">Essays</button>
+          <button type="button" class="cat-sel-btn" data-cat="Class Test">Class Test</button>
+          <button type="button" class="cat-sel-btn" data-cat="Other">Other</button>
         </div>
         <input type="hidden" id="ce-category" />
-        <div id="ce-category-custom-wrap" style="display:none;margin-top:10px">
+        <div id="ce-category-custom-wrap" class="custom-cat-wrap" hidden>
           <input class="form-inp" id="ce-category-custom" placeholder="e.g. Lab Report, Presentation, Viva…" autocomplete="off" />
-          <div style="font-family:var(--fm);font-size:10px;color:var(--tx4);margin-top:4px">Type a custom category name, overrides the selection above.</div>
+          <div class="form-help">Enter a custom category label to override "Other".</div>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
-        <div class="form-row" style="margin:0"><label for="ce-weight">Weight (%)</label><input class="form-inp" id="ce-weight" type="number" min="1" max="100" placeholder="50" /></div>
-        <div class="form-row" style="margin:0"><label for="ce-date">Date</label><input class="form-inp" id="ce-date" type="date" /></div>
+      <div class="form-grid-3">
+        <div class="form-row"><label for="ce-weight">Weight (%)</label><input class="form-inp form-inp-mono" id="ce-weight" type="number" min="0" max="100" step="0.5" placeholder="50" /></div>
+        <div class="form-row"><label for="ce-mark">Mark (%)</label><input class="form-inp form-inp-mono" id="ce-mark" type="number" min="0" max="100" step="0.1" placeholder="Optional" /></div>
+        <div class="form-row"><label for="ce-date">Date</label><input class="form-inp form-inp-mono" id="ce-date" type="date" /></div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
-        <div class="form-row" style="margin:0"><label for="ce-time">Start time</label><input class="form-inp" id="ce-time" placeholder="09:30" /></div>
-        <div class="form-row" style="margin:0"><label for="ce-duration">Duration</label><input class="form-inp" id="ce-duration" placeholder="2h 0m" /></div>
+
+      <div class="comp-grading-opts">
+        <label class="checkbox-inline">
+          <input type="checkbox" id="ce-passFail" />
+          <span>Pass / Fail component (excluded from numeric average)</span>
+        </label>
+        <div class="resit-cap-row">
+          <label class="checkbox-inline">
+            <input type="checkbox" id="ce-capped" />
+            <span>Capped resit</span>
+          </label>
+          <div class="resit-cap-input-wrap" id="ce-capWrap" hidden>
+            <label for="ce-capVal" class="sr-only">Cap percentage</label>
+            <span class="resit-cap-lbl">Cap at</span>
+            <input class="form-inp form-inp-mono form-inp-xs" id="ce-capVal" type="number" min="0" max="100" step="1" value="40" />
+            <span class="resit-cap-lbl">%</span>
+          </div>
+        </div>
       </div>
-      <div class="form-row"><label for="ce-location">Venue / Location</label><input class="form-inp" id="ce-location" placeholder="Room 101, Main Building" /></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
-        <div class="form-row" style="margin:0"><label for="ce-readingTime">Reading time</label><input class="form-inp" id="ce-readingTime" placeholder="e.g. 15 mins" /><div style="font-family:var(--fm);font-size:10px;color:var(--tx4);margin-top:4px">Allocated reading time before the exam starts.</div></div>
-        <div class="form-row" style="margin:0"><label for="ce-seat">Seat number</label><input class="form-inp" id="ce-seat" placeholder="e.g. A14" /><div style="font-family:var(--fm);font-size:10px;color:var(--tx4);margin-top:4px">Your assigned seat, fill this in closer to the date.</div></div>
+
+      <div class="form-grid-2">
+        <div class="form-row"><label for="ce-time">Start time</label><input class="form-inp form-inp-mono" id="ce-time" placeholder="09:30" /></div>
+        <div class="form-row"><label for="ce-duration">Duration</label><input class="form-inp form-inp-mono" id="ce-duration" placeholder="2h 0m" /></div>
       </div>
-      <div class="form-row" style="margin-bottom:18px">
-        <label style="margin-bottom:8px;display:block">Open book?</label>
-        <div style="display:flex;gap:8px">
-          <button type="button" class="ob-btn" id="ob-yes" data-val="yes" onclick="selectOpenBook('yes')">✅ Yes</button>
-          <button type="button" class="ob-btn" id="ob-no"  data-val="no"  onclick="selectOpenBook('no')">🚫 No</button>
-          <button type="button" class="ob-btn" id="ob-na"  data-val=""    onclick="selectOpenBook('')">— Not set</button>
+      <div class="form-row"><label for="ce-location">Venue / Location</label><input class="form-inp" id="ce-location" placeholder="e.g. Panorama Room, Rootes Building" /></div>
+      <div class="form-grid-2">
+        <div class="form-row">
+          <label for="ce-readingTime">Reading time</label>
+          <input class="form-inp form-inp-mono" id="ce-readingTime" placeholder="e.g. 15 mins" />
+          <div class="form-help">Allocated reading time before start.</div>
+        </div>
+        <div class="form-row">
+          <label for="ce-seat">Seat number</label>
+          <input class="form-inp form-inp-mono" id="ce-seat" placeholder="e.g. A14" />
+          <div class="form-help">Your assigned exam seat.</div>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Open book</label>
+        <div class="ob-group" id="obGroup">
+          <button type="button" class="ob-btn" data-val="yes">Open book</button>
+          <button type="button" class="ob-btn" data-val="no">Closed book</button>
+          <button type="button" class="ob-btn" data-val="">Not set</button>
         </div>
         <input type="hidden" id="ce-openBook" />
       </div>
-      <div style="margin-top:4px;display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn btn-primary" onclick="saveCompEdit()">Save</button>
-        <button class="btn btn-ghost" onclick="closeOverlayDirect('compEditOverlay')">Cancel</button>
-        <button class="btn btn-danger" id="deleteCompBtn" onclick="deleteCurrentComp()" style="display:none">Delete</button>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="compSaveBtn">Save component</button>
+        <button type="button" class="btn btn-ghost" data-close-overlay="compEditOverlay">Cancel</button>
+        <button type="button" class="btn btn-danger modal-action-end" id="deleteCompBtn">Delete component</button>
       </div>
     </div>
   </div>
 </div>
 
-<div class="overlay" id="examViewOverlay" onclick="closeOverlay('examViewOverlay',event)">
-  <div class="modal" onclick="event.stopPropagation()">
+<!-- ── ASSESSMENT DETAIL MODAL ── -->
+<div class="overlay" id="examViewOverlay" role="dialog" aria-modal="true" aria-labelledby="ev-title">
+  <div class="modal">
     <div class="modal-hdr">
-      <button class="modal-close" aria-label="Close" onclick="closeOverlayDirect('examViewOverlay')">✕</button>
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-        <span style="font-family:var(--fm);font-size:11px;color:var(--accent-mid);background:var(--accent-bg);padding:3px 9px;border-radius:6px;border:1px solid var(--accent-border)" id="ev-modbadge"></span>
+      <button type="button" class="modal-close" data-close-overlay="examViewOverlay" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="modal-badge-row">
+        <span class="mod-code" id="ev-modbadge"></span>
         <span id="ev-catbadge"></span>
       </div>
-      <div style="font-family:var(--fd);font-size:20px;font-weight:800" id="ev-title"></div>
+      <h2 class="modal-title" id="ev-title"></h2>
     </div>
     <div class="modal-body">
       <div class="modal-cd" id="ev-cd">
-        <div><div class="modal-cd-lbl" id="ev-cd-lbl">Time until</div></div>
+        <div class="modal-cd-lbl" id="ev-cd-lbl">Time remaining</div>
         <div class="modal-cd-val" id="ev-cd-val"></div>
       </div>
       <div class="modal-detail-grid" id="ev-grid"></div>
-      <div class="modal-mark-lbl">Your Result</div>
+      <div class="modal-mark-lbl">Result</div>
       <div id="ev-mark"></div>
     </div>
   </div>
 </div>
 
-<div class="overlay" id="topicEditOverlay" onclick="closeOverlay('topicEditOverlay',event)">
-  <div class="modal modal-wide" onclick="event.stopPropagation()">
+<!-- ── CHECKLIST TOPICS EDITOR MODAL ── -->
+<div class="overlay" id="topicEditOverlay" role="dialog" aria-modal="true" aria-labelledby="topicEditModName">
+  <div class="modal modal-wide">
     <div class="modal-hdr">
-      <button class="modal-close" aria-label="Close" onclick="closeOverlayDirect('topicEditOverlay')">✕</button>
-      <div style="font-family:var(--fm);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx3);margin-bottom:6px" id="topicEditEyebrow">Checklist Topics</div>
-      <div style="font-family:var(--fd);font-size:20px;font-weight:800" id="topicEditModName"></div>
+      <button type="button" class="modal-close" data-close-overlay="topicEditOverlay" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="modal-eyebrow" id="topicEditEyebrow">Revision Topics</div>
+      <h2 class="modal-title" id="topicEditModName"></h2>
     </div>
     <div class="modal-body">
-      <label style="display:block;font-family:var(--fm);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx3);margin-bottom:6px">Revision topics</label>
-      <p style="font-size:13px;color:var(--tx3);margin-bottom:14px">Add topics and, optionally, sub-topics. Track progress with a status per (sub)topic. A topic with sub-topics shows their combined progress automatically.</p>
+      <p class="modal-hint-text">Add topics and optional sub-topics. A topic with sub-topics calculates its combined status automatically.</p>
       <div id="topicEditorList"></div>
-      <button type="button" class="btn-add-dashed" style="margin-top:12px" onclick="addTopicRow()">+ Add topic</button>
-      <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn btn-primary" onclick="saveTopics()">Save topics</button>
-        <button class="btn btn-ghost" onclick="closeOverlayDirect('topicEditOverlay')">Cancel</button>
+      <button type="button" class="btn-add-dashed" id="addTopicRowBtn">+ Add topic</button>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="saveTopicsBtn">Save topics</button>
+        <button type="button" class="btn btn-ghost" data-close-overlay="topicEditOverlay">Cancel</button>
       </div>
     </div>
   </div>
 </div>
 
-<datalist id="module-codes-list"></datalist>
-<datalist id="module-names-list"></datalist>
-
-<div class="toast" id="toast"></div>
-
-<div class="overlay" id="coursePickerOverlay">
-  <div class="modal modal-wide" onclick="event.stopPropagation()">
+<!-- ── COURSE ONBOARDING MODAL ── -->
+<div class="overlay" id="coursePickerOverlay" role="dialog" aria-modal="true" aria-labelledby="cpTitle">
+  <div class="modal modal-wide">
     <div class="modal-hdr">
-      <button class="modal-close" aria-label="Close" onclick="cpSkip()">✕</button>
-      <div style="font-family:var(--fm);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx3);margin-bottom:6px">Welcome to Gradewick</div>
-      <div style="font-family:var(--fd);font-size:20px;font-weight:800" id="cpTitle">Set up your course</div>
-      <div style="font-family:var(--fm);font-size:12px;color:var(--tx3);margin-top:6px" id="cpSub">Find your course to set up the website automatically, or continue manually.</div>
+      <button type="button" class="modal-close" id="cpCloseBtn" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="modal-eyebrow">Course Setup</div>
+      <h2 class="modal-title" id="cpTitle">Set up your course</h2>
+      <p class="modal-sub" id="cpSub">Load your Warwick degree structure automatically, or add modules manually.</p>
     </div>
     <div class="modal-body">
-
       <div id="cp-step-0">
         <div class="cp-path-grid">
-          <button class="cp-path-card" onclick="cpStartCourse()">
-            <div class="cp-path-icon">🎓</div>
-            <div class="cp-path-title">Find my course automatically</div>
-            <div class="cp-path-sub">Choose your department and course name, your modules and assessment details will be filled in for you.</div>
+          <button type="button" class="cp-path-card" id="cpStartCourseBtn">
+            <div class="cp-path-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5"/></svg>
+            </div>
+            <div class="cp-path-title">Find my Warwick course</div>
+            <div class="cp-path-sub">Pick your department and degree to import core modules, CATS, and assessment weightings.</div>
           </button>
-          <button class="cp-path-card" onclick="cpSkip()">
-            <div class="cp-path-icon">✏</div>
+          <button type="button" class="cp-path-card" id="cpManualBtn">
+            <div class="cp-path-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            </div>
             <div class="cp-path-title">Set up manually</div>
-            <div class="cp-path-sub">Add modules, components and credits yourself at any time from the website's Modules tab.</div>
+            <div class="cp-path-sub">Start with a clean workspace and add modules from the catalogue whenever you are ready.</div>
           </button>
         </div>
-        <!-- Privacy disclaimer: Course Picker modal, Step 0 -->
-        <div class="privacy-badge" role="note" aria-label="Data privacy notice" style="margin-top:16px">
-          <span class="privacy-badge-icon">🔒</span>
+        <div class="privacy-badge" role="note" aria-label="Data privacy notice">
+          <span class="privacy-badge-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </span>
           <div>
-            <strong>100% Local Storage. No Backend.</strong>
-            <span>Your data never leaves your device. Everything is saved in your browser only, nothing is sent to any server.</span>
+            <strong>100% local storage. No backend.</strong>
+            <span>Your grades and timetable stay in your browser. Nothing is transmitted to any server.</span>
           </div>
         </div>
       </div>
 
-      <div id="cp-step-1" style="display:none">
+      <div id="cp-step-1" hidden>
         <div class="cp-back-row">
-          <button class="cp-back-btn" onclick="cpGoStep(0)">← Back</button>
-          <div style="font-family:var(--fm);font-size:10px;color:var(--tx4)">Step 1 of 3: Department</div>
+          <button type="button" class="cp-back-btn" data-cp-step="0">← Back</button>
+          <div class="cp-step-label">Step 1 of 3 · Department</div>
         </div>
-        <input class="form-inp cp-search" id="cp-dept-search" aria-label="Search departments" placeholder="Search departments…" oninput="cpFilterDepts(this.value)" />
+        <input class="form-inp cp-search" id="cp-dept-search" aria-label="Search departments" placeholder="Search departments…" autocomplete="off" />
         <div class="cp-grid" id="cp-dept-grid"></div>
       </div>
 
-      <div id="cp-step-2" style="display:none">
+      <div id="cp-step-2" hidden>
         <div class="cp-back-row">
-          <button class="cp-back-btn" onclick="cpGoStep(1)">← Back</button>
-          <div style="font-family:var(--fm);font-size:10px;color:var(--tx4)">Step 2 of 3: Course</div>
+          <button type="button" class="cp-back-btn" data-cp-step="1">← Back</button>
+          <div class="cp-step-label">Step 2 of 3 · Course</div>
         </div>
-        <div style="font-family:var(--fd);font-size:13px;font-weight:700;color:var(--accent-mid);margin-bottom:10px" id="cp-dept-label"></div>
-        <input class="form-inp cp-search" id="cp-course-search" aria-label="Search courses" placeholder="Search courses…" oninput="cpFilterCourses(this.value)" />
+        <div class="cp-dept-label" id="cp-dept-label"></div>
+        <input class="form-inp cp-search" id="cp-course-search" aria-label="Search courses" placeholder="Search courses…" autocomplete="off" />
         <div class="cp-grid" id="cp-course-grid"></div>
       </div>
 
-      <div id="cp-step-3" style="display:none">
+      <div id="cp-step-3" hidden>
         <div class="cp-back-row">
-          <button class="cp-back-btn" onclick="cpGoStep(2)">← Back</button>
-          <div style="font-family:var(--fm);font-size:10px;color:var(--tx4)">Step 3 of 3: Confirm</div>
+          <button type="button" class="cp-back-btn" data-cp-step="2">← Back</button>
+          <div class="cp-step-label">Step 3 of 3 · Confirm &amp; Weightings</div>
         </div>
         <div class="cp-preview-header" id="cp-preview-header"></div>
-        <div style="font-family:var(--fm);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx3);margin-bottom:10px">Core modules to be added</div>
-        <div id="cp-preview-list"></div>
-        <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
-          <button class="btn btn-primary" onclick="cpConfirm()">✓ Add these modules</button>
-          <button class="btn btn-ghost" onclick="cpSkip()">Use website manually</button>
+        <div class="cp-weighting-box" id="cp-weighting-box"></div>
+        <div class="cp-mode-box" id="cp-mode-box" hidden></div>
+        <div class="cp-list-label">Core modules to import</div>
+        <div class="cp-preview-list" id="cp-preview-list"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary" id="cpConfirmBtn">Import course</button>
+          <button type="button" class="btn btn-ghost" id="cpSkipStep3Btn">Set up manually</button>
         </div>
       </div>
-
     </div>
   </div>
 </div>
-
-<!-- !! LOAD ORDER IS CRITICAL !!
-     course-data.js   → defines WARWICK_COURSES  (core degree structures / fallback)
-     module-data.js   → defines WARWICK_ALL_MODULES (3,500+ deep-scraped modules, PRIMARY source)
-     exam-data.js     → defines EXAM_TIMETABLE (official summer exam timetable, keyed by module code)
-     app.js           → consumes all three; buildModuleDict() at boot needs both arrays present -->
-<script src="course-data.js"></script>
-<script src="module-data.js"></script>
-<script src="exam-data.js"></script>
-<script src="app.js"></script>
-<script src="school-timetable.js"></script>
 
 <!-- ── DATA & PRIVACY MODAL ── -->
-<div class="overlay" id="dataPrivacyOverlay" onclick="closeOverlay('dataPrivacyOverlay',event)">
-  <div class="modal" onclick="event.stopPropagation()">
+<div class="overlay" id="dataPrivacyOverlay" role="dialog" aria-modal="true" aria-labelledby="dataPrivacyTitle">
+  <div class="modal modal-wide">
     <div class="modal-hdr">
-      <button class="modal-close" aria-label="Close" onclick="closeOverlayDirect('dataPrivacyOverlay')">✕</button>
-      <div style="font-family:var(--fm);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx3);margin-bottom:6px">Storage & Export</div>
-      <div style="font-family:var(--fd);font-size:20px;font-weight:800">Data &amp; Privacy</div>
+      <button type="button" class="modal-close" data-close-overlay="dataPrivacyOverlay" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="modal-eyebrow">Storage &amp; Portability</div>
+      <h2 class="modal-title" id="dataPrivacyTitle">Data &amp; Privacy</h2>
     </div>
     <div class="modal-body">
-      <!-- Data Health Summary -->
-      <div class="settings-section-title">Data Health</div>
+      <div class="settings-section-title">Storage Summary</div>
       <div id="dataHealthSummary" class="data-health-grid"></div>
 
-      <!-- Export -->
-      <div class="settings-section-title" style="margin-top:24px">Export</div>
-      <p style="font-family:var(--fm);font-size:11px;color:var(--tx3);margin-bottom:14px;line-height:1.6">Download your grades as a spreadsheet or a full JSON backup for safekeeping.</p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px">
-        <button class="btn btn-primary" onclick="exportDataCSV()">⬇ Download CSV spreadsheet</button>
-        <button class="btn btn-ghost" onclick="exportData()">⬇ Download JSON backup</button>
+      <div class="settings-section-title">Export</div>
+      <p class="modal-hint-text">Export grades as a CSV spreadsheet, or download a complete JSON backup including modules, marks, checklists, settings, and class timetables.</p>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="exportCsvBtn">Download CSV</button>
+        <button type="button" class="btn btn-ghost" id="exportJsonBtn">Download JSON backup</button>
       </div>
 
-      <!-- Import -->
-      <div class="settings-section-title" style="margin-top:24px">Import / Restore</div>
-      <p style="font-family:var(--fm);font-size:11px;color:var(--tx3);margin-bottom:14px;line-height:1.6">Restore a previous JSON backup. This will replace all current data, download a backup first if you need it.</p>
-      <button class="btn btn-ghost" onclick="importData()">↑ Restore from JSON backup</button>
+      <div class="settings-section-title">Import / Restore</div>
+      <p class="modal-hint-text">Restore a previously saved JSON backup. You will see a preview of its contents before anything is replaced.</p>
+      <button type="button" class="btn btn-ghost" id="importJsonBtn">Choose JSON backup…</button>
 
-      <!-- Privacy -->
-      <div class="settings-section-title" style="margin-top:24px">Privacy</div>
+      <div class="settings-section-title">Privacy</div>
       <div class="privacy-badge" role="note" aria-label="Data privacy notice">
-        <span class="privacy-badge-icon">🔒</span>
+        <span class="privacy-badge-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </span>
         <div>
-          <strong>100% Local Storage. No Backend.</strong>
-          <span>Your data never leaves your device. Everything is saved in your browser only, nothing is sent to any server.</span>
+          <strong>100% local storage. No backend.</strong>
+          <span>Your data stays on this device in browser localStorage. No accounts, no analytics, and no proxy servers.</span>
         </div>
       </div>
 
-      <!-- Danger Zone -->
-      <div class="settings-section-title" style="margin-top:24px">Danger Zone</div>
+      <div class="settings-section-title">Danger Zone</div>
       <div class="danger-zone">
-        <div class="danger-zone-title">⚠ Permanent actions</div>
-        <div class="danger-zone-desc">These actions <strong style="color:var(--red)">cannot be undone</strong>.</div>
-        <button class="btn btn-danger" onclick="hardResetAll()">🗑 Hard reset everything</button>
+        <div class="danger-zone-title">Permanent reset</div>
+        <div class="danger-zone-desc">Deletes all academic years, modules, marks, checklists, timetables, and settings from this browser. This cannot be undone.</div>
+        <button type="button" class="btn btn-danger" id="hardResetBtn">Reset all data</button>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ── SUPPORT / BUG REPORT MODAL ── -->
-<div class="overlay" id="supportOverlay" onclick="closeOverlay('supportOverlay',event)">
-  <div class="modal" onclick="event.stopPropagation()">
+<!-- ── BACKUP RESTORE PREVIEW MODAL ── -->
+<div class="overlay" id="restorePreviewOverlay" role="dialog" aria-modal="true" aria-labelledby="restorePreviewTitle">
+  <div class="modal">
     <div class="modal-hdr">
-      <button class="modal-close" aria-label="Close" onclick="closeOverlayDirect('supportOverlay')">✕</button>
-      <div style="font-family:var(--fm);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx3);margin-bottom:6px">I'd love to hear from you</div>
-      <div style="font-family:var(--fd);font-size:20px;font-weight:800">Feedback &amp; Support</div>
+      <button type="button" class="modal-close" data-close-overlay="restorePreviewOverlay" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="modal-eyebrow">Backup Preview</div>
+      <h2 class="modal-title" id="restorePreviewTitle">Restore JSON backup?</h2>
     </div>
     <div class="modal-body">
-      <p style="font-family:var(--fm);font-size:12px;color:var(--tx3);margin-bottom:20px;line-height:1.65">Found a bug or have a suggestion? Describe it below and hit send, your browser info will be included automatically to help with debugging.</p>
+      <p class="modal-hint-text">Restoring this file will replace your current workspace. Review the backup contents below first.</p>
+      <div id="restorePreviewStats" class="data-health-grid"></div>
+      <div id="restorePreviewMeta" class="restore-meta"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="confirmRestoreBtn">Restore backup</button>
+        <button type="button" class="btn btn-ghost" data-close-overlay="restorePreviewOverlay">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── FEEDBACK & SUPPORT MODAL ── -->
+<div class="overlay" id="supportOverlay" role="dialog" aria-modal="true" aria-labelledby="supportModalTitle">
+  <div class="modal">
+    <div class="modal-hdr">
+      <button type="button" class="modal-close" data-close-overlay="supportOverlay" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="modal-eyebrow">Contact</div>
+      <h2 class="modal-title" id="supportModalTitle">Feedback &amp; Support</h2>
+    </div>
+    <div class="modal-body">
+      <p class="modal-hint-text">Report a bug, request a feature, or ask a question. Sanitised browser and settings metadata is attached to help reproduce issues.</p>
       <div class="form-row">
-        <label>What's this about?</label>
+        <label>Topic</label>
         <div class="cat-selector" id="fbTypeSelector">
-          <button type="button" class="fb-type-btn active" data-type="bug" onclick="selectFeedbackType(this)">🐛 Bug report</button>
-          <button type="button" class="fb-type-btn" data-type="suggestion" onclick="selectFeedbackType(this)">💡 Suggestion</button>
-          <button type="button" class="fb-type-btn" data-type="question" onclick="selectFeedbackType(this)">❓ Question</button>
+          <button type="button" class="fb-type-btn active" data-type="bug">Bug report</button>
+          <button type="button" class="fb-type-btn" data-type="suggestion">Suggestion</button>
+          <button type="button" class="fb-type-btn" data-type="question">Question</button>
         </div>
         <input type="hidden" id="support-type" value="bug" />
       </div>
       <div class="form-row">
         <label for="support-subject">Subject</label>
-        <input class="form-inp" id="support-subject" placeholder="e.g. Grade calculation is wrong for module X" />
+        <input class="form-inp" id="support-subject" placeholder="e.g. Grade calculation mismatch for module CS118" />
       </div>
       <div class="form-row">
         <label for="support-desc">Description</label>
-        <textarea class="form-inp" id="support-desc" rows="6" style="resize:vertical;font-family:var(--fm);font-size:13px;line-height:1.6" placeholder="Describe what happened, what you expected, and the steps to reproduce…"></textarea>
+        <textarea class="form-inp form-textarea" id="support-desc" rows="5" placeholder="Describe what happened, what you expected, and the steps to reproduce…"></textarea>
       </div>
       <div class="support-debug-info" id="supportDebugInfo"></div>
-      <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn btn-primary" onclick="sendFeedback()">✉ Report via Email</button>
-        <button class="btn btn-ghost" onclick="closeOverlayDirect('supportOverlay')">Cancel</button>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="sendFeedbackBtn">Open in email client</button>
+        <button type="button" class="btn btn-ghost" id="copyFeedbackBtn">Copy report</button>
+        <button type="button" class="btn btn-ghost" data-close-overlay="supportOverlay">Cancel</button>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ── HELP / FAQ MODAL ── -->
-<div class="overlay" id="helpOverlay" onclick="closeOverlay('helpOverlay',event)">
-  <div class="modal modal-wide" onclick="event.stopPropagation()">
+<!-- ── HELP & FAQ MODAL ── -->
+<div class="overlay" id="helpOverlay" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+  <div class="modal modal-wide">
     <div class="modal-hdr">
-      <button class="modal-close" aria-label="Close" onclick="closeOverlayDirect('helpOverlay')">✕</button>
-      <div style="font-family:var(--fm);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx3);margin-bottom:6px">Documentation</div>
-      <div style="font-family:var(--fd);font-size:20px;font-weight:800">Help &amp; FAQ</div>
+      <button type="button" class="modal-close" data-close-overlay="helpOverlay" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="modal-eyebrow">Documentation</div>
+      <h2 class="modal-title" id="helpModalTitle">Help &amp; FAQ</h2>
     </div>
-    <div class="modal-body" id="helpModalBody">
-      <!-- Built dynamically by buildHelpPane() -->
+    <div class="modal-body" id="helpModalBody"></div>
+  </div>
+</div>
+
+<!-- ── CLASS TIMETABLE IMPORT MODAL ── -->
+<div class="overlay" id="ttImportOverlay" role="dialog" aria-modal="true" aria-labelledby="ttImportTitle">
+  <div class="modal">
+    <div class="modal-hdr">
+      <button type="button" class="modal-close" data-close-overlay="ttImportOverlay" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="modal-eyebrow">Tabula Calendar</div>
+      <h2 class="modal-title" id="ttImportTitle">Import Class Timetable</h2>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="ttImportYid" />
+
+      <div class="settings-section-title">Upload a .ics file (recommended)</div>
+      <ol class="tt-import-steps">
+        <li>Sign in at <strong>tabula.warwick.ac.uk</strong> and open <strong>My Student Profile → Timetable → Export as iCal</strong>.</li>
+        <li>Open the iCal link in your browser to download the <code>.ics</code> file.</li>
+        <li>Drop the file below or choose it from your device.</li>
+      </ol>
+
+      <div class="ics-dropzone" id="ttIcsDropzone">
+        <input type="file" id="ttIcsFileInput" accept=".ics,text/calendar" class="sr-only" />
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <div class="ics-dropzone-title">Drop your <code>.ics</code> file here</div>
+        <div class="ics-dropzone-sub">or click to browse your device</div>
+      </div>
+
+      <details class="tt-url-details">
+        <summary>Or try a direct public iCal URL</summary>
+        <div class="tt-url-details-body">
+          <p class="modal-hint-text">Gradewick fetches directly from your browser without third-party proxies. Authenticated Tabula links normally require downloading the <code>.ics</code> file above.</p>
+          <div class="form-row">
+            <label for="ttImportUrl">Direct iCal URL</label>
+            <input class="form-inp form-inp-mono" id="ttImportUrl" placeholder="https://…" />
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="ttFetchUrlBtn">Fetch directly</button>
+        </div>
+      </details>
+
+      <div id="ttImportStatus" class="tt-import-status" aria-live="polite"></div>
+
+      <div class="privacy-badge" role="note">
+        <span class="privacy-badge-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </span>
+        <div>
+          <strong>Parsed locally in your browser.</strong>
+          <span>Your timetable file and links are never sent to external servers or proxies.</span>
+        </div>
+      </div>
     </div>
   </div>
 </div>
 
+<!-- ── CLASS TIMETABLE EVENT DETAIL MODAL ── -->
+<div class="overlay" id="ttEventModal" role="dialog" aria-modal="true" aria-labelledby="ttev-title">
+  <div class="modal">
+    <div class="modal-hdr">
+      <button type="button" class="modal-close" data-close-overlay="ttEventModal" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="modal-badge-row">
+        <span class="mod-code" id="ttev-modbadge"></span>
+        <span id="ttev-typebadge"></span>
+      </div>
+      <h2 class="modal-title" id="ttev-title"></h2>
+    </div>
+    <div class="modal-body">
+      <div class="modal-detail-grid" id="ttev-grid"></div>
+      <div id="ttev-module-links" class="ttev-module-links" hidden></div>
+      <div id="ttev-desc" hidden>
+        <div class="modal-mark-lbl">Notes</div>
+        <div class="ttev-desc-body"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── EXAM TIMETABLE IMPORT MODAL (CSV / ICS) ── -->
+<div class="overlay" id="examImportOverlay" role="dialog" aria-modal="true" aria-labelledby="examImportTitle">
+  <div class="modal">
+    <div class="modal-hdr">
+      <button type="button" class="modal-close" data-close-overlay="examImportOverlay" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="modal-eyebrow">Assessments</div>
+      <h2 class="modal-title" id="examImportTitle">Import Exam Dates</h2>
+    </div>
+    <div class="modal-body">
+      <p class="modal-hint-text">Upload an exam timetable <code>.csv</code> (Warwick format with Module Code, Date, Time, Duration, Venue columns) or a personal exam <code>.ics</code> file to auto-fill matching exam components in this year.</p>
+      <input type="hidden" id="examImportYid" />
+      <label class="btn btn-primary file-btn">
+        Choose .csv or .ics file
+        <input type="file" id="examImportFileInput" accept=".csv,.ics,text/csv,text/calendar" class="sr-only" />
+      </label>
+      <div id="examImportStatus" class="tt-import-status" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── REUSABLE CONFIRM / ALERT DIALOG ── -->
+<div class="overlay overlay-confirm" id="confirmOverlay" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+  <div class="modal modal-sm">
+    <div class="modal-hdr">
+      <h2 class="modal-title" id="confirmTitle">Confirm action</h2>
+    </div>
+    <div class="modal-body">
+      <p class="confirm-message" id="confirmMessage"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-danger" id="confirmOkBtn">Confirm</button>
+        <button type="button" class="btn btn-ghost" id="confirmCancelBtn">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── COMMAND PALETTE (Cmd/Ctrl + K) ── -->
+<div class="overlay overlay-cmd" id="cmdPaletteOverlay" role="dialog" aria-modal="true" aria-label="Quick jump command palette">
+  <div class="modal modal-cmd">
+    <div class="cmd-input-row">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" class="cmd-input" id="cmdInput" placeholder="Jump to a year, view, module, or action…" autocomplete="off" aria-label="Search commands and modules" />
+      <kbd class="kbd-hint">Esc</kbd>
+    </div>
+    <div class="cmd-list" id="cmdList" role="listbox"></div>
+  </div>
+</div>
+
+<!-- ── BACKUP REMINDER BANNER ── -->
+<div class="backup-banner" id="backupBanner" role="status" aria-live="polite" hidden>
+  <span class="backup-banner-icon" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+  </span>
+  <div class="backup-banner-msg" id="backupBannerMsg">Back up your grades locally so you never lose changes if browser storage clears.</div>
+  <div class="backup-banner-actions">
+    <button type="button" class="btn btn-primary btn-sm" id="backupBannerDownloadBtn">Download backup</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="backupBannerLaterBtn">Later</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="backupBannerDismissBtn">Don't ask again</button>
+  </div>
+</div>
+
+<!-- ── TOAST WITH OPTIONAL UNDO ── -->
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <span class="toast-text" id="toastText"></span>
+  <button type="button" class="toast-undo-btn" id="toastUndoBtn" hidden>Undo</button>
+</div>
+
+<script type="module" src="js/main.js"></script>
 </body>
 </html>
