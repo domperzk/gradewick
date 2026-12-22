@@ -19,6 +19,38 @@ import {
 } from '../calculations.js';
 import { catBadgeHtml, daysUntilDate, escapeHTML, fmtDate, parseDate, roundMark } from '../utils.js';
 import { icon } from '../icons.js';
+import { WARWICK_EXAM_TIMETABLES_URL, getActiveExamNotification } from '../exam-periods.js';
+
+export function buildExamReleaseBanner(yr) {
+  const notice = getActiveExamNotification();
+  if (!notice) return '';
+  return `
+    <div class="exam-release-banner" role="status">
+      <div class="exam-release-main">
+        <div class="exam-release-kicker">
+          ${icon('calendar', 13)}
+          <span>Warwick Exam Timetable Notice</span>
+        </div>
+        <div class="exam-release-title">${escapeHTML(notice.headline)}</div>
+        <div class="exam-release-sub">${escapeHTML(notice.detail)}</div>
+      </div>
+      <div class="exam-release-actions">
+        <button type="button" class="btn btn-primary btn-xs" data-action="open-exam-import-from-banner" data-yid="${escapeHTML(yr?.id || '')}">
+          ${icon('upload', 12)} Import exam dates
+        </button>
+        <button type="button" class="btn btn-ghost btn-xs" data-action="open-exam-schedule" data-yid="${escapeHTML(yr?.id || '')}">
+          2026/27 dates
+        </button>
+        <a href="${escapeHTML(WARWICK_EXAM_TIMETABLES_URL)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs">
+          Warwick ${icon('externalLink', 11)}
+        </a>
+        <button type="button" class="icon-btn exam-release-dismiss" aria-label="Dismiss ${escapeHTML(notice.period.label)} exam notice" title="Dismiss for this exam period"
+                data-action="dismiss-exam-notice" data-period-id="${escapeHTML(notice.period.id)}">
+          ${icon('x', 13)}
+        </button>
+      </div>
+    </div>`;
+}
 
 function buildModuleChartSvg(yr, targetMin) {
   const rows = (yr.modules || []).map((m) => {
@@ -390,6 +422,7 @@ export function buildDashboard(yr) {
     : '';
 
   return (
+    buildExamReleaseBanner(yr) +
     buildDegreeBoundaryCard(yr) +
     yearOverviewCard +
     chartCard +

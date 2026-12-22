@@ -4,8 +4,10 @@
   "type": "module",
   "scripts": {
     "scrape:modules": "node scrape-modules-only.mjs",
+    "scrape:courses": "node scrape-courses.mjs",
     "build:data": "node build-2026-data.mjs",
-    "update:all": "npm run scrape:modules && npm run build:data"
+    "parse:exams": "node parse-timetable.mjs",
+    "update:all": "npm run scrape:modules && npm run scrape:courses && npm run build:data"
   },
   "dependencies": {
     "cheerio": "^1.0.0-rc.12",

@@ -7,9 +7,25 @@ const DATA_DIR = path.join(__dirname, "data");
 const OUT_DIR = path.join(__dirname, "../data");
 
 const DEEP_MODULES_FILE = path.join(DATA_DIR, "warwick-deep-modules.json");
-const COURSES_RAW_FILE = path.join(DATA_DIR, "warwick-courses-2026.json");
 const OUT_MODULES_JSON = path.join(OUT_DIR, "modules.json");
 const OUT_COURSES_JSON = path.join(OUT_DIR, "courses.json");
+
+function resolveCoursesRawFile() {
+  const yearArg = process.argv.find((a) => a.startsWith("--year="))?.split("=")[1]?.trim() || process.env.YEAR;
+  if (yearArg) {
+    const candidate = path.join(DATA_DIR, `warwick-courses-${yearArg}.json`);
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  const files = fs
+    .readdirSync(DATA_DIR)
+    .filter((f) => /^warwick-courses-\d{4}\.json$/.test(f))
+    .sort()
+    .reverse();
+  if (files.length) return path.join(DATA_DIR, files[0]);
+  return path.join(DATA_DIR, "warwick-courses-2026.json");
+}
+
+const COURSES_RAW_FILE = resolveCoursesRawFile();
 
 const EXACT_FAKE_COMPONENTS = new Set([
   "school of engineering", "wmg", "computer science", "statistics",

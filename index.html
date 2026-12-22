@@ -759,9 +759,9 @@
   </div>
 </div>
 
-<!-- ── EXAM TIMETABLE IMPORT MODAL (CSV / ICS) ── -->
+<!-- ── EXAM TIMETABLE IMPORT MODAL (OFFICIAL AUTO-FILL / XLSX / CSV / ICS / PASTE) ── -->
 <div class="overlay" id="examImportOverlay" role="dialog" aria-modal="true" aria-labelledby="examImportTitle">
-  <div class="modal">
+  <div class="modal modal-wide">
     <div class="modal-hdr">
       <button type="button" class="modal-close" data-close-overlay="examImportOverlay" aria-label="Close">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -770,14 +770,48 @@
       <h2 class="modal-title" id="examImportTitle">Import Exam Dates</h2>
     </div>
     <div class="modal-body">
-      <p class="modal-hint-text">Upload an exam timetable <code>.csv</code> (Warwick format with Module Code, Date, Time, Duration, Venue columns) or a personal exam <code>.ics</code> file to auto-fill matching exam components in this year.</p>
       <input type="hidden" id="examImportYid" />
-      <label class="btn btn-primary file-btn">
-        Choose .csv or .ics file
-        <input type="file" id="examImportFileInput" accept=".csv,.ics,text/csv,text/calendar" class="sr-only" />
-      </label>
+
+      <div class="settings-section-title">1. Official Warwick Timetable (One-Click)</div>
+      <div id="examOfficialBox" class="exam-official-box"></div>
+
+      <div class="settings-section-title">2. Upload .xlsx, .csv, or .ics File</div>
+      <p class="modal-hint-text">Upload Warwick's full exam spreadsheet (<code>.xlsx</code> or <code>.csv</code>), your personalised exam spreadsheet (with seat numbers), or a calendar <code>.ics</code> file. Parsed 100% locally in your browser.</p>
+      <div class="exam-upload-row">
+        <label class="btn btn-primary btn-sm file-btn">
+          Choose .xlsx, .csv, or .ics file
+          <input type="file" id="examImportFileInput" accept=".xlsx,.csv,.ics,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/calendar" class="sr-only" />
+        </label>
+        <label class="checkbox-inline">
+          <input type="checkbox" id="examImportIncludeResits" />
+          <span>Include resit papers</span>
+        </label>
+      </div>
+
+      <div class="settings-section-title">3. Paste Personalised Timetable</div>
+      <p class="modal-hint-text">Copy rows directly from your personalised Warwick exam timetable (including seat numbers and venues) and paste them below.</p>
+      <div class="form-row">
+        <label for="examImportPasteInput" class="sr-only">Paste personalised exam timetable</label>
+        <textarea class="form-inp form-textarea form-inp-mono" id="examImportPasteInput" rows="4" placeholder="e.g. CS126-15  28/05/2026  09:30  02:00  Panorama Room, Rootes Building  Seat A14"></textarea>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" id="examImportPasteBtn">Parse &amp; fill pasted dates</button>
+
       <div id="examImportStatus" class="tt-import-status" aria-live="polite"></div>
     </div>
+  </div>
+</div>
+
+<!-- ── 2026/27 WARWICK EXAM PERIODS SCHEDULE MODAL ── -->
+<div class="overlay" id="examScheduleOverlay" role="dialog" aria-modal="true" aria-labelledby="examScheduleTitle">
+  <div class="modal modal-wide">
+    <div class="modal-hdr">
+      <button type="button" class="modal-close" data-close-overlay="examScheduleOverlay" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="modal-eyebrow">University of Warwick</div>
+      <h2 class="modal-title" id="examScheduleTitle">2026/27 Exam Dates &amp; Publication Schedule</h2>
+    </div>
+    <div class="modal-body" id="examScheduleBody"></div>
   </div>
 </div>
 

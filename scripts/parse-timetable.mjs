@@ -1,108 +1,93 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { parseCsvRows, parseXlsxBuffer } from "../js/xlsx-lite.js";
+import { parseExamTableRows } from "../js/exam-parser.js";
+import { findExamPeriod } from "../js/exam-periods.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const CSV_FILE = process.argv[2]
-  ? path.resolve(process.argv[2])
-  : path.join(__dirname, "exjun26_final-2 - EXJUN26.csv");
-const OUTPUT_FILE = path.join(__dirname, "../data/exams.json");
+const DEFAULT_OUTPUT_FILE = path.join(__dirname, "../data/exams.json");
 
-function parseCSVLine(text) {
-  const result = [];
-  let current = "";
-  let inQuotes = false;
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i];
-    if (char === '"' && text[i + 1] === '"') {
-      current += '"';
-      i++;
-    } else if (char === '"') {
-      inQuotes = !inQuotes;
-    } else if (char === "," && !inQuotes) {
-      result.push(current);
-      current = "";
+function readCliArgs(argv) {
+  const positional = [];
+  const flags = {};
+  for (const arg of argv) {
+    if (arg.startsWith("--")) {
+      const [k, ...rest] = arg.slice(2).split("=");
+      flags[k] = rest.length ? rest.join("=") : true;
     } else {
-      current += char;
+      positional.push(arg);
     }
   }
-  result.push(current);
-  return result;
+  return { positional, flags };
 }
 
-try {
-  if (!fs.existsSync(CSV_FILE)) {
-    console.error(`CSV file not found: ${CSV_FILE}`);
-    console.error("Usage: node scripts/parse-timetable.mjs <path-to-exam-timetable.csv>");
+async function main() {
+  const { positional, flags } = readCliArgs(process.argv.slice(2));
+  const inputPath = positional[0] ? path.resolve(positional[0]) : null;
+
+  if (!inputPath || !fs.existsSync(inputPath)) {
+    console.error("Usage:");
+    console.error('  node scripts/parse-timetable.mjs <path-to-timetable.xlsx|csv> [--period="Summer 2027"] [--start=YYYY-MM-DD] [--end=YYYY-MM-DD] [--include-resits]');
+    console.error('  npm run parse:exams -- path/to/EXJUN27.xlsx --period="Summer 2027"');
     process.exit(1);
   }
 
-  const rawCSV = fs.readFileSync(CSV_FILE, "utf-8");
-  const lines = rawCSV.replace(/\r/g, "").split("\n");
+  const ext = path.extname(inputPath).toLowerCase();
+  let rows = [];
+  if (ext === ".xlsx") {
+    const buf = fs.readFileSync(inputPath);
+    rows = await parseXlsxBuffer(buf);
+  } else {
+    const text = fs.readFileSync(inputPath, "utf-8");
+    rows = parseCsvRows(text);
+  }
 
-  const exams = {};
-  let dataStarted = false;
-  let resitsSkipped = 0;
-  let examsAdded = 0;
-
-  for (const line of lines) {
-    if (!line.trim()) continue;
-    const cols = parseCSVLine(line);
-
-    if (cols[0] === "Module Code") {
-      dataStarted = true;
-      continue;
-    }
-    if (!dataStarted || cols.length < 9) continue;
-
-    const rawCode = cols[0].trim().toUpperCase();
-    const rawTitle = cols[2].trim();
-    const rawDate = cols[4].trim();
-    const rawTime = cols[5].trim();
-    const rawDuration = cols[6].trim();
-    const rawVenue = cols[8].trim();
-
-    if (!rawCode) continue;
-    if (rawTitle.toLowerCase().includes("resit")) {
-      resitsSkipped++;
-      continue;
-    }
-
-    let formattedDate = "";
-    if (rawDate.includes("/")) {
-      const parts = rawDate.split("/");
-      if (parts.length === 3) {
-        formattedDate = `${parts[2]}-${parts[1].padStart(2, "0")}-${parts[0].padStart(2, "0")}`;
-      }
-    }
-
-    let formattedDuration = rawDuration;
-    if (rawDuration.includes(":")) {
-      const [hours, mins] = rawDuration.split(":");
-      formattedDuration = `${parseInt(hours, 10)}h ${parseInt(mins, 10)}m`;
-      if (formattedDuration === "0h 0m") formattedDuration = "";
-    }
-
-    const examData = {
-      date: formattedDate,
-      time: rawTime,
-      duration: formattedDuration,
-      location: rawVenue,
-    };
-
-    exams[rawCode] = examData;
-    examsAdded++;
-
-    if (rawCode.includes("-")) {
-      const baseCode = rawCode.split("-")[0];
-      if (!exams[baseCode]) exams[baseCode] = examData;
+  // Try to infer period title from spreadsheet title rows (e.g. "SUMMER 2026 EXAMINATION TIMETABLE")
+  let detectedPeriod = "";
+  for (const r of rows.slice(0, 6)) {
+    const joined = r.map((c) => String(c || "").trim()).join(" ");
+    const m = joined.match(/\b((?:December|January|March|April|May|Summer(?:\s+Degree\s+Apprenticeship)?|Resits?(?:\s+and\s+Deferrals)?)\s+\d{4})\b/i);
+    if (m) {
+      detectedPeriod = m[1]
+        .toLowerCase()
+        .replace(/\b\w/g, (ch) => ch.toUpperCase());
+      break;
     }
   }
 
-  fs.mkdirSync(path.dirname(OUTPUT_FILE), { recursive: true });
-  fs.writeFileSync(OUTPUT_FILE, JSON.stringify(exams), "utf-8");
-  console.log(`Parsed ${examsAdded} exams (skipped ${resitsSkipped} resits) -> ${OUTPUT_FILE}`);
-} catch (err) {
-  console.error("Error:", err.message);
-  process.exit(1);
+  const periodLabel = typeof flags.period === "string" ? flags.period : detectedPeriod || "Warwick Exam Period";
+  const matchedPeriod = findExamPeriod(flags["period-id"] || periodLabel);
+  const periodStart = typeof flags.start === "string" ? flags.start : matchedPeriod?.examStart || "";
+  const periodEnd = typeof flags.end === "string" ? flags.end : matchedPeriod?.examEnd || "";
+  const includeResits = Boolean(flags["include-resits"]);
+
+  const parsed = parseExamTableRows(rows, { includeResits, periodStart, periodEnd });
+  if (!parsed.foundHeader) {
+    console.error("Could not locate a 'Module Code' header row in the spreadsheet.");
+    process.exit(1);
+  }
+
+  const payload = {
+    period: periodLabel,
+    periodId: typeof flags["period-id"] === "string" ? flags["period-id"] : matchedPeriod?.id || periodLabel.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+    updatedAt: new Date().toISOString().slice(0, 10),
+    note: "Official Warwick centrally timetabled exams. Always verify exact hall split and seat number on your personalised timetable.",
+    exams: parsed.exams,
+  };
+
+  const outputFile = typeof flags.out === "string" ? path.resolve(flags.out) : DEFAULT_OUTPUT_FILE;
+
+  fs.mkdirSync(path.dirname(outputFile), { recursive: true });
+  fs.writeFileSync(outputFile, JSON.stringify(payload), "utf-8");
+
+  const sizeKB = (fs.statSync(outputFile).size / 1024).toFixed(1);
+  const modCount = Object.keys(parsed.exams).length;
+  console.log(`Parsed ${periodLabel} timetable -> ${outputFile} (${sizeKB} KB)`);
+  console.log(`  ${parsed.totalAdded} exam papers across ${modCount} modules (skipped ${parsed.resitsSkipped} resits, auto-corrected ${parsed.dateFixes} date typos)`);
 }
+
+main().catch((err) => {
+  console.error("Error parsing exam timetable:", err);
+  process.exit(1);
+});

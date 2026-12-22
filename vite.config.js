@@ -12,7 +12,7 @@ const ROOT_STATIC_FILES = [
   'site.webmanifest',
 ];
 
-const DATA_FILES = ['data/modules.json', 'data/courses.json'];
+const DATA_FILES = ['data/modules.json', 'data/courses.json', 'data/exams.json'];
 
 function copyStaticAssetsPlugin() {
   return {

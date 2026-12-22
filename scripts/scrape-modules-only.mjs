@@ -6,11 +6,30 @@ import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const BASE_URL =
-  "https://courses.warwick.ac.uk/?keywords=&departments=RS&departments=CX&departments=DI&departments=EN&departments=GD&departments=HI&departments=IP&departments=LP&departments=HA&departments=TH&departments=CW&departments=FI&departments=LN&departments=CH&departments=CS&departments=LF&departments=PX&departments=PS&departments=ES&departments=ST&departments=WM&departments=MA&departments=MS&departments=ET&departments=IM&departments=CE&departments=EP&departments=EC&departments=EQ&departments=PH&departments=PO&departments=LA&departments=SO&departments=IB&departments=IL&departments=FP&departments=DC&academicYears=2026&page=";
+function resolveTargetYear() {
+  const arg = process.argv.find((a) => a.startsWith("--year="));
+  if (arg) return arg.split("=")[1].trim();
+  if (process.env.YEAR) return String(process.env.YEAR).trim();
+  const now = new Date();
+  return String(now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1);
+}
 
-const MAX_PAGE = 70;
-const DELAY_MS = 600;
+const TARGET_YEAR = resolveTargetYear();
+
+const DEPARTMENTS_QS = [
+  "RS", "CX", "DI", "EN", "GD", "HI", "IP", "LP", "HA", "TH", "CW", "FI", "LN",
+  "CH", "CS", "LF", "PX", "PS", "ES", "ST", "WM", "MA", "MS", "ET", "IM", "CE",
+  "EP", "EC", "EQ", "PH", "PO", "LA", "SO", "IB", "IL", "FP", "DC",
+]
+  .map((d) => `departments=${d}`)
+  .join("&");
+
+const BASE_URL = `https://courses.warwick.ac.uk/?keywords=&${DEPARTMENTS_QS}&academicYears=${encodeURIComponent(TARGET_YEAR)}&page=`;
+
+const MAX_PAGE = 150;
+const DELAY_MS = 500;
+const FETCH_TIMEOUT_MS = 15000;
+const MAX_RETRIES = 2;
 const OUT_DIR = path.join(__dirname, "data");
 const FINAL_PATH = path.join(OUT_DIR, "warwick-deep-modules.json");
 
@@ -24,16 +43,26 @@ export function parseCreditsFromCode(code) {
   return Number.isFinite(val) ? val : null;
 }
 
-async function getModuleLinks(page) {
-  const url = BASE_URL + page;
-  let html;
-  try {
-    const res = await fetch(url, { headers: { "User-Agent": "GradewickScraper/2.0" }, timeout: 15000 });
-    if (!res.ok) return [];
-    html = await res.text();
-  } catch {
-    return [];
+async function fetchWithRetry(url) {
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: { "User-Agent": "GradewickScraper/2.1 (+https://gradewick.com)" },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.text();
+    } catch (err) {
+      if (attempt === MAX_RETRIES) return null;
+      await sleep(800 * (attempt + 1));
+    }
   }
+  return null;
+}
+
+async function getModuleLinks(page) {
+  const html = await fetchWithRetry(BASE_URL + page);
+  if (!html) return [];
 
   const $ = cheerio.load(html);
   const links = [];
@@ -58,14 +87,8 @@ async function getModuleLinks(page) {
 }
 
 async function scrapeDeepModulePage(moduleObj) {
-  let html;
-  try {
-    const res = await fetch(moduleObj.url, { headers: { "User-Agent": "GradewickScraper/2.0" }, timeout: 15000 });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    html = await res.text();
-  } catch {
-    return null;
-  }
+  const html = await fetchWithRetry(moduleObj.url);
+  if (!html) return null;
 
   const $ = cheerio.load(html);
   const bodyText = $("body").text() || "";
@@ -128,6 +151,7 @@ async function scrapeDeepModulePage(moduleObj) {
     department: moduleObj.department,
     code: moduleObj.code,
     credits: cats,
+    academicYear: TARGET_YEAR,
     assessment: {
       ok: components.length > 0,
       assessmentSplit: moduleObj.shallowAssessment,
@@ -139,24 +163,29 @@ async function scrapeDeepModulePage(moduleObj) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   (async () => {
     fs.mkdirSync(OUT_DIR, { recursive: true });
-    console.log("Phase 1: Gathering module URLs (2026)...");
+    console.log(`Phase 1: Gathering module URLs (academic year ${TARGET_YEAR})...`);
     const allLinks = [];
     for (let page = 0; page <= MAX_PAGE; page++) {
       const links = await getModuleLinks(page);
       if (links.length === 0) break;
       allLinks.push(...links);
-      process.stdout.write(`\rFound ${allLinks.length} modules...`);
-      await sleep(400);
+      process.stdout.write(`\rFound ${allLinks.length} modules (page ${page + 1})...`);
+      await sleep(350);
     }
 
     const uniqueLinks = Array.from(new Map(allLinks.map((item) => [item.code, item])).values());
-    console.log(`\nStarting deep scrape on ${uniqueLinks.length} modules...`);
+    console.log(`\nStarting deep scrape on ${uniqueLinks.length} modules for ${TARGET_YEAR}...`);
 
     const deepModules = [];
+    let failedCount = 0;
     for (let i = 0; i < uniqueLinks.length; i++) {
       const linkObj = uniqueLinks[i];
       const deepData = await scrapeDeepModulePage(linkObj);
-      if (deepData) deepModules.push(deepData);
+      if (deepData) {
+        deepModules.push(deepData);
+      } else {
+        failedCount++;
+      }
 
       const pct = (((i + 1) / uniqueLinks.length) * 100).toFixed(1);
       const compStr = deepData && deepData.assessment.ok
@@ -167,6 +196,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
 
     fs.writeFileSync(FINAL_PATH, JSON.stringify(deepModules, null, 2));
-    console.log(`\nSaved ${deepModules.length} modules to ${FINAL_PATH}`);
+    console.log(`\nSaved ${deepModules.length} modules (${failedCount} failed) to ${FINAL_PATH}`);
   })();
 }

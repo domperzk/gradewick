@@ -158,6 +158,11 @@ const FAQS = [
         <p>Gradewick also highlights Warwick borderline zones (within 2.0 marks of the next classification boundary, such as 68.0–69.9% for a First). You can customise classification thresholds in <strong>Settings</strong>.</p>`,
   },
   {
+    q: 'How do I import Warwick exam dates and personalised timetables?',
+    a: `<p>Open <strong>Assessments → Import exam dates</strong> to auto-fill exam dates, times, durations, reading times, venues, and seat numbers. You can:</p>
+        <p>1) Use one-click <strong>Official Warwick Timetable</strong> auto-fill once a period's full timetable is bundled, 2) upload an official or personalised <code>.xlsx</code>, <code>.csv</code>, or <code>.ics</code> file directly in your browser, or 3) paste rows copied from your personalised Warwick exam timetable. Click <strong>2026/27 Exam dates</strong> in Assessments anytime to view official publication dates.</p>`,
+  },
+  {
     q: 'How do I import my Warwick Class Timetable from Tabula?',
     a: `<p>Go to <strong>tabula.warwick.ac.uk → My Student Profile → Timetable → Export as iCal</strong>. Open that link while signed in to download your <code>.ics</code> file, then drop it into <strong>Timetables → Import .ics timetable</strong>.</p>
         <p>Everything is parsed directly in your browser. Gradewick never sends your Tabula URL or calendar file through any third-party proxy.</p>`,

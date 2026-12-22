@@ -12,6 +12,14 @@ import {
 import { icon } from '../icons.js';
 import { closeOverlay, openOverlay } from '../ui/modal.js';
 import { showToast } from '../ui/toast.js';
+import { loadExamTimetable } from '../data.js';
+import {
+  EXAM_PERIODS_2026_27,
+  WARWICK_EXAM_DATES_URL,
+  WARWICK_EXAM_TIMETABLES_URL,
+  getExamPeriodStatus,
+} from '../exam-periods.js';
+import { buildExamReleaseBanner } from './dashboard.js';
 
 let _onMutate = null;
 let _onOpenCompEdit = null;
@@ -143,6 +151,9 @@ export function buildAssessments(yr) {
     <div class="section-toolbar">
       <div class="section-toolbar-meta">Click any item to view details, or enter marks inline.</div>
       <div class="btn-row">
+        <button type="button" class="btn btn-ghost btn-sm" data-action="open-exam-schedule" data-yid="${escapeHTML(yr.id)}">
+          ${icon('calendar', 14)} 2026/27 Exam dates
+        </button>
         <button type="button" class="btn btn-ghost btn-sm" data-action="open-exam-import" data-yid="${escapeHTML(yr.id)}">
           ${icon('upload', 14)} Import exam dates
         </button>
@@ -187,7 +198,7 @@ export function buildAssessments(yr) {
       </div>
     </div>`;
 
-  return `${statsHtml}${toolbarHtml}${filtersHtml}<div id="assess-list-${escapeHTML(yr.id)}">${buildAssessmentList(items, yr, f.sort)}</div>`;
+  return `${buildExamReleaseBanner(yr)}${statsHtml}${toolbarHtml}${filtersHtml}<div id="assess-list-${escapeHTML(yr.id)}">${buildAssessmentList(items, yr, f.sort)}</div>`;
 }
 
 function buildAssessmentList(items, yr, sortMode) {
@@ -495,113 +506,181 @@ export function exportAssessmentsIcs(yid) {
   showToast(`Exported ${dated.length} dated assessment${dated.length !== 1 ? 's' : ''} to .ics.`);
 }
 
-// ── Import Exam Timetable (.csv / .ics) ─────────────────────────────────────
-function parseCsvLine(text) {
-  const res = [];
-  let cur = '';
-  let inQ = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (ch === '"' && text[i + 1] === '"') { cur += '"'; i++; }
-    else if (ch === '"') inQ = !inQ;
-    else if (ch === ',' && !inQ) { res.push(cur); cur = ''; }
-    else cur += ch;
-  }
-  res.push(cur);
-  return res;
-}
-
-function importExamFileForYear(yid, file) {
+// ── Import Exam Timetable (.xlsx / .csv / .ics / Paste / Official Auto-Fill) ─
+async function importExamFileForYear(yid, file) {
   const yr = getYear(yid);
   const statusEl = document.getElementById('examImportStatus');
   if (!yr || !file) return;
 
-  const reader = new FileReader();
-  reader.onload = async (e) => {
-    const text = String(e.target?.result || '');
-    const examByCode = new Map();
+  const includeResits = !!document.getElementById('examImportIncludeResits')?.checked;
+  if (statusEl) statusEl.innerHTML = '<span class="muted-note">Parsing exam timetable locally…</span>';
 
-    if (text.includes('BEGIN:VCALENDAR')) {
-      const { parseIcal } = await import('./timetable.js');
-      const events = parseIcal(text);
-      events.forEach((ev) => {
-        if (!ev.start || !ev.summary) return;
-        const m = ev.summary.match(/\b([A-Z]{2,4}\d{2,4}(?:-\d+)?)\b/i);
-        if (!m) return;
-        const code = m[1].toUpperCase();
-        const base = code.split('-')[0];
-        const y = ev.start.getFullYear();
-        const mo = pad2(ev.start.getMonth() + 1);
-        const da = pad2(ev.start.getDate());
-        const time = `${pad2(ev.start.getHours())}:${pad2(ev.start.getMinutes())}`;
-        let duration = '';
-        if (ev.end) {
-          const mins = Math.round((ev.end - ev.start) / 60000);
-          if (mins > 0) duration = `${Math.floor(mins / 60)}h ${mins % 60}m`;
-        }
-        const entry = { date: `${y}-${mo}-${da}`, time, duration, location: ev.location || '' };
-        examByCode.set(code, entry);
-        if (!examByCode.has(base)) examByCode.set(base, entry);
-      });
+  try {
+    const ext = String(file.name || '').toLowerCase().split('.').pop();
+    const { applyExamsToYear, parseExamTableRows } = await import('../exam-parser.js');
+    let examsMap = {};
+    let dateFixes = 0;
+
+    if (ext === 'xlsx') {
+      const { parseXlsxBuffer } = await import('../xlsx-lite.js');
+      const buf = await file.arrayBuffer();
+      const rows = await parseXlsxBuffer(buf);
+      const parsed = parseExamTableRows(rows, { includeResits });
+      if (!parsed.foundHeader) {
+        if (statusEl) statusEl.innerHTML = '<span style="color:var(--am)">Could not find a "Module Code" header row in this .xlsx file.</span>';
+        return;
+      }
+      examsMap = parsed.exams;
+      dateFixes = parsed.dateFixes;
     } else {
-      const lines = text.replace(/\r/g, '').split('\n');
-      let started = false;
-      for (const line of lines) {
-        if (!line.trim()) continue;
-        const cols = parseCsvLine(line);
-        if (cols[0]?.trim().toLowerCase() === 'module code') { started = true; continue; }
-        if (!started || cols.length < 7) continue;
-        const rawCode = cols[0].trim().toUpperCase();
-        const rawTitle = (cols[2] || '').trim();
-        if (!rawCode || rawTitle.toLowerCase().includes('resit')) continue;
-        const rawDate = (cols[4] || '').trim();
-        let date = rawDate;
-        if (rawDate.includes('/')) {
-          const p = rawDate.split('/');
-          if (p.length === 3) date = `${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
+      const text = await file.text();
+      if (text.includes('BEGIN:VCALENDAR')) {
+        const { parseIcal } = await import('./timetable.js');
+        const events = parseIcal(text);
+        events.forEach((ev) => {
+          if (!ev.start || !ev.summary) return;
+          const m = ev.summary.match(/\b([A-Z]{2,4}\d{2,3}[A-Z0-9]?(?:-\d+)?)\b/i);
+          if (!m) return;
+          const code = m[1].toUpperCase();
+          const y = ev.start.getFullYear();
+          const mo = pad2(ev.start.getMonth() + 1);
+          const da = pad2(ev.start.getDate());
+          const time = `${pad2(ev.start.getHours())}:${pad2(ev.start.getMinutes())}`;
+          let duration = '';
+          if (ev.end) {
+            const mins = Math.round((ev.end - ev.start) / 60000);
+            if (mins > 0) duration = `${Math.floor(mins / 60)}h ${mins % 60}m`;
+          }
+          if (!examsMap[code]) examsMap[code] = [];
+          examsMap[code].push({
+            paperCode: '',
+            title: ev.summary,
+            date: `${y}-${mo}-${da}`,
+            time,
+            duration,
+            readingTime: '',
+            location: ev.location || '',
+          });
+        });
+      } else {
+        const { parseCsvRows } = await import('../xlsx-lite.js');
+        const rows = parseCsvRows(text);
+        const parsed = parseExamTableRows(rows, { includeResits });
+        if (!parsed.foundHeader) {
+          if (statusEl) statusEl.innerHTML = '<span style="color:var(--am)">Could not find a "Module Code" header row in this .csv file.</span>';
+          return;
         }
-        const time = (cols[5] || '').trim();
-        let duration = (cols[6] || '').trim();
-        if (duration.includes(':')) {
-          const [h, m] = duration.split(':');
-          duration = `${parseInt(h, 10)}h ${parseInt(m, 10)}m`;
-        }
-        const location = (cols[8] || cols[7] || '').trim();
-        const entry = { date, time, duration, location };
-        examByCode.set(rawCode, entry);
-        const base = rawCode.split('-')[0];
-        if (!examByCode.has(base)) examByCode.set(base, entry);
+        examsMap = parsed.exams;
+        dateFixes = parsed.dateFixes;
       }
     }
 
-    let matched = 0;
-    yr.modules.forEach((mod) => {
-      const code = mod.code.toUpperCase();
-      const entry = examByCode.get(code) || examByCode.get(code.split('-')[0]);
-      if (!entry) return;
-      (mod.components || []).forEach((c) => {
-        const isExam = c.category === 'Exam' || (c.name || '').toLowerCase().includes('exam');
-        if (!isExam) return;
-        c.date = entry.date || c.date;
-        c.time = entry.time || c.time;
-        c.duration = entry.duration || c.duration;
-        c.location = entry.location || c.location;
-        matched++;
-      });
-    });
-
-    if (matched === 0) {
-      if (statusEl) statusEl.innerHTML = '<span style="color:var(--am)">No matching exam components found in this year. Check that your module codes match the file.</span>';
+    const res = applyExamsToYear(yr, examsMap);
+    if (res.matchedComponents === 0) {
+      if (statusEl) statusEl.innerHTML = '<span style="color:var(--am)">No matching exam components found in this year. Check that your modules have an Exam component and matching module codes.</span>';
       return;
     }
 
     persist();
     _onMutate?.(yid);
-    if (statusEl) statusEl.innerHTML = `<span style="color:var(--gn)">Updated ${matched} exam component${matched !== 1 ? 's' : ''}.</span>`;
-    showToast(`Updated ${matched} exam date${matched !== 1 ? 's' : ''}.`);
-    setTimeout(() => closeOverlay('examImportOverlay'), 700);
-  };
-  reader.readAsText(file);
+    const fixNote = dateFixes ? ` (fixed ${dateFixes} date format quirk${dateFixes !== 1 ? 's' : ''})` : '';
+    if (statusEl) statusEl.innerHTML = `<span style="color:var(--gn)">Updated ${res.matchedComponents} exam component${res.matchedComponents !== 1 ? 's' : ''} across ${res.matchedModules} module${res.matchedModules !== 1 ? 's' : ''}${fixNote}.</span>`;
+    showToast(`Updated ${res.matchedComponents} exam date${res.matchedComponents !== 1 ? 's' : ''}.`);
+    setTimeout(() => closeOverlay('examImportOverlay'), 800);
+  } catch (err) {
+    if (statusEl) statusEl.innerHTML = `<span style="color:var(--red)">Could not parse file: ${escapeHTML(err?.message || 'Unknown error')}</span>`;
+  }
+}
+
+async function importPastedExamsForYear(yid, rawText) {
+  const yr = getYear(yid);
+  const statusEl = document.getElementById('examImportStatus');
+  if (!yr) return;
+  if (!String(rawText || '').trim()) {
+    if (statusEl) statusEl.innerHTML = '<span style="color:var(--am)">Paste your personalised exam timetable rows first.</span>';
+    return;
+  }
+
+  const includeResits = !!document.getElementById('examImportIncludeResits')?.checked;
+  const { applyExamsToYear, parsePastedExamText } = await import('../exam-parser.js');
+  const parsed = parsePastedExamText(rawText, { includeResits });
+  if (!parsed.totalAdded) {
+    if (statusEl) statusEl.innerHTML = '<span style="color:var(--am)">No exam rows recognised. Include module codes and dates (e.g. CS126-15 28/05/2026 09:30 Seat A14).</span>';
+    return;
+  }
+
+  const res = applyExamsToYear(yr, parsed.exams);
+  if (res.matchedComponents === 0) {
+    if (statusEl) statusEl.innerHTML = `<span style="color:var(--am)">Parsed ${parsed.totalAdded} exam row${parsed.totalAdded !== 1 ? 's' : ''}, but none matched an Exam component in ${escapeHTML(yr.label)}.</span>`;
+    return;
+  }
+
+  persist();
+  _onMutate?.(yid);
+  if (statusEl) statusEl.innerHTML = `<span style="color:var(--gn)">Updated ${res.matchedComponents} exam component${res.matchedComponents !== 1 ? 's' : ''} across ${res.matchedModules} module${res.matchedModules !== 1 ? 's' : ''}.</span>`;
+  showToast(`Updated ${res.matchedComponents} exam date${res.matchedComponents !== 1 ? 's' : ''}.`);
+  setTimeout(() => closeOverlay('examImportOverlay'), 800);
+}
+
+async function autoFillOfficialExamsForYear(yid) {
+  const yr = getYear(yid);
+  const statusEl = document.getElementById('examImportStatus');
+  if (!yr) return;
+  try {
+    const data = await loadExamTimetable();
+    if (!data?.exams || !Object.keys(data.exams).length) {
+      if (statusEl) statusEl.innerHTML = '<span style="color:var(--am)">No official Warwick exam timetable is currently bundled.</span>';
+      return;
+    }
+    const { applyExamsToYear } = await import('../exam-parser.js');
+    const res = applyExamsToYear(yr, data.exams);
+    if (res.matchedComponents === 0) {
+      if (statusEl) statusEl.innerHTML = `<span style="color:var(--am)">None of your ${escapeHTML(yr.label)} exam components matched the bundled ${escapeHTML(data.period || 'Warwick')} timetable.</span>`;
+      return;
+    }
+    persist();
+    _onMutate?.(yid);
+    if (statusEl) statusEl.innerHTML = `<span style="color:var(--gn)">Auto-filled ${res.matchedComponents} exam${res.matchedComponents !== 1 ? 's' : ''} from ${escapeHTML(data.period || 'Warwick')} timetable. Verify exact room/seat on your personalised timetable.</span>`;
+    showToast(`Auto-filled ${res.matchedComponents} exam date${res.matchedComponents !== 1 ? 's' : ''}.`);
+    setTimeout(() => closeOverlay('examImportOverlay'), 900);
+  } catch {
+    if (statusEl) statusEl.innerHTML = '<span style="color:var(--red)">Could not load bundled exam timetable.</span>';
+  }
+}
+
+async function renderOfficialExamBundleBox(yid) {
+  const box = document.getElementById('examOfficialBox');
+  if (!box) return;
+  const yr = getYear(yid);
+  box.innerHTML = '<div class="muted-note">Checking bundled Warwick exam timetable…</div>';
+
+  try {
+    const data = await loadExamTimetable();
+    const totalMods = Object.keys(data?.exams || {}).length;
+    if (!totalMods) {
+      box.innerHTML = `
+        <div class="exam-official-empty">
+          <strong>No official full timetable bundled for this period yet</strong>
+          <span>When Warwick releases the full exam timetable, it will appear here for one-click auto-fill. Meanwhile, upload an <code>.xlsx</code>, <code>.csv</code>, or <code>.ics</code> file or paste your personalised timetable below.</span>
+        </div>`;
+      return;
+    }
+    const { lookupExamPapers } = await import('../exam-parser.js');
+    const matchCount = (yr?.modules || []).filter((m) => lookupExamPapers(data.exams, m.code).length > 0).length;
+    box.innerHTML = `
+      <div class="exam-official-ready">
+        <div>
+          <div class="exam-official-title">${escapeHTML(data.period || 'Warwick Exam Timetable')} ready</div>
+          <div class="exam-official-sub">Matches <strong>${matchCount}</strong> of your ${yr?.modules?.length || 0} modules in ${escapeHTML(yr?.label || 'this year')}${data.updatedAt ? ` · updated ${escapeHTML(data.updatedAt)}` : ''}.</div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="examAutoFillOfficialBtn" ${matchCount ? '' : 'disabled'}>
+          ${icon('calendar', 13)} Auto-fill exam dates
+        </button>
+      </div>
+      <div class="form-help" style="margin-top:6px">Always double-check your personalised Warwick timetable for exact hall splits and seat numbers.</div>`;
+  } catch {
+    box.innerHTML = '<div class="muted-note">Bundled exam timetable unavailable offline — upload a file or paste your personalised timetable below.</div>';
+  }
 }
 
 export function openExamImport(yid) {
@@ -610,7 +689,44 @@ export function openExamImport(yid) {
   if (st) st.textContent = '';
   const inp = document.getElementById('examImportFileInput');
   if (inp) inp.value = '';
+  const pasteEl = document.getElementById('examImportPasteInput');
+  if (pasteEl) pasteEl.value = '';
+  const resitEl = document.getElementById('examImportIncludeResits');
+  if (resitEl) resitEl.checked = false;
   openOverlay('examImportOverlay');
+  renderOfficialExamBundleBox(yid);
+}
+
+export function openExamSchedule(yid) {
+  const body = document.getElementById('examScheduleBody');
+  if (body) {
+    const rows = EXAM_PERIODS_2026_27.map((p) => {
+      const st = getExamPeriodStatus(p);
+      return `
+        <div class="exam-period-card is-${st.key}">
+          <div class="exam-period-top">
+            <div class="exam-period-name">${escapeHTML(p.label)}</div>
+            <span class="exam-period-badge is-${st.key}">${escapeHTML(st.label)}</span>
+          </div>
+          <div class="exam-period-dates">${icon('calendar', 12)} <strong>${escapeHTML(p.examDatesLabel)}</strong> · ${escapeHTML(p.types)}</div>
+          <div class="exam-period-pubs">
+            <span>Full timetable: <strong>${escapeHTML(p.timetableReleaseLabel)}</strong></span>
+            <span>Personalised: <strong>${escapeHTML(p.personalisedReleaseLabel)}</strong></span>
+          </div>
+          ${p.note ? `<div class="exam-period-note">${escapeHTML(p.note)}</div>` : ''}
+        </div>`;
+    }).join('');
+
+    body.innerHTML = `
+      <p class="modal-hint-text">Official 2026/27 centrally timetabled Warwick examination periods and expected timetable publication dates (departments may also schedule local exams outside these windows).</p>
+      <div class="exam-period-list">${rows}</div>
+      <div class="modal-actions" style="margin-top:14px">
+        ${yid ? `<button type="button" class="btn btn-primary btn-sm" id="examScheduleImportBtn" data-yid="${escapeHTML(yid)}">${icon('upload', 13)} Import / auto-fill exam dates</button>` : ''}
+        <a href="${escapeHTML(WARWICK_EXAM_TIMETABLES_URL)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Warwick Timetables ${icon('externalLink', 12)}</a>
+        <a href="${escapeHTML(WARWICK_EXAM_DATES_URL)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Official Dates Page ${icon('externalLink', 12)}</a>
+      </div>`;
+  }
+  openOverlay('examScheduleOverlay');
 }
 
 export function initAssessmentsView({ onMutate, onOpenCompEdit }) {
@@ -687,5 +803,26 @@ export function initAssessmentsView({ onMutate, onOpenCompEdit }) {
     const file = e.target.files?.[0];
     const yid = document.getElementById('examImportYid')?.value;
     if (file && yid) importExamFileForYear(yid, file);
+  });
+
+  document.getElementById('examImportPasteBtn')?.addEventListener('click', () => {
+    const yid = document.getElementById('examImportYid')?.value;
+    const raw = document.getElementById('examImportPasteInput')?.value || '';
+    if (yid) importPastedExamsForYear(yid, raw);
+  });
+
+  document.getElementById('examOfficialBox')?.addEventListener('click', (e) => {
+    if (e.target.closest('#examAutoFillOfficialBtn')) {
+      const yid = document.getElementById('examImportYid')?.value;
+      if (yid) autoFillOfficialExamsForYear(yid);
+    }
+  });
+
+  document.getElementById('examScheduleBody')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('#examScheduleImportBtn');
+    if (!btn) return;
+    const yid = btn.dataset.yid;
+    closeOverlay('examScheduleOverlay');
+    if (yid) openExamImport(yid);
   });
 }

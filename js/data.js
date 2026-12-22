@@ -2,9 +2,31 @@
 
 let _modulesPromise = null;
 let _coursesPromise = null;
+let _examsPromise = null;
 let _modulesList = null;
 let _modulesDict = null;
 let _coursesList = null;
+let _examsData = null;
+
+export async function loadExamTimetable() {
+  if (_examsData) return _examsData;
+  if (!_examsPromise) {
+    _examsPromise = fetch('data/exams.json')
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((payload) => {
+        _examsData = payload && typeof payload === 'object' ? payload : { period: '', exams: {} };
+        return _examsData;
+      })
+      .catch((err) => {
+        _examsPromise = null;
+        throw err;
+      });
+  }
+  return _examsPromise;
+}
 
 export async function loadModules() {
   if (_modulesList) return _modulesList;

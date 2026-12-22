@@ -20,6 +20,7 @@ import { applyAppearanceFromSettings } from './theme.js';
 import { initToast, showToast } from './ui/toast.js';
 import { closeOverlay, confirmDialog, initModalSystem, isAnyOverlayOpen, openOverlay } from './ui/modal.js';
 import { buildDashboard } from './views/dashboard.js';
+import { dismissExamNotice } from './exam-periods.js';
 
 let _yeEditId = null;
 
@@ -868,6 +869,18 @@ function wireGlobalEvents() {
         break;
       case 'open-exam-import':
         (await loadAssessmentsView()).openExamImport(el.dataset.yid);
+        break;
+      case 'open-exam-import-from-banner': {
+        const yid = el.dataset.yid || APP.activeYear;
+        (await loadAssessmentsView()).openExamImport(yid);
+        break;
+      }
+      case 'open-exam-schedule':
+        (await loadAssessmentsView()).openExamSchedule(el.dataset.yid || APP.activeYear);
+        break;
+      case 'dismiss-exam-notice':
+        dismissExamNotice(el.dataset.periodId);
+        await refreshYearAndOverview(APP.activeYear);
         break;
 
       // Class Timetable actions
