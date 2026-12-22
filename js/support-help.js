@@ -1,5 +1,5 @@
 import { APP } from './state.js';
-import { escapeHTML } from './utils.js';
+import { buildModuleReportUrl, escapeHTML } from './utils.js';
 import { icon } from './icons.js';
 import { closeOverlay, openOverlay } from './ui/modal.js';
 import { showToast } from './ui/toast.js';
@@ -71,6 +71,8 @@ function selectFeedbackType(type) {
 
 export function openSupport() {
   selectFeedbackType('bug');
+  const reportLink = document.getElementById('supportReportModuleLink');
+  if (reportLink) reportLink.href = buildModuleReportUrl();
   const debugEl = document.getElementById('supportDebugInfo');
   if (debugEl) {
     const info = buildSanitisedDebugBlock();
@@ -135,6 +137,15 @@ const FAQS = [
         <p>Pass/Fail components are excluded from numeric averages. If a resit cap is enabled on a component (for example, capped at 40%), Gradewick stores your raw score while capping its numeric contribution. If a module's component weights do not total 100%, Gradewick flags the discrepancy instead of showing a misleading total.</p>`,
   },
   {
+    q: 'How do "Best N of M" assignments work (e.g. best 4 of 5)?',
+    a: `<p>Many Warwick departments (especially Maths, Stats, and Computer Science) count only your best <strong>N</strong> out of <strong>M</strong> coursework sheets or quizzes. In <strong>Modules</strong>, click any component's weight or edit icon and enable <strong>Split into sub-assignments</strong>.</p>
+        <p>Set how many assignments to create and enter how many best scores count (for example, <strong>Best 4 of 5</strong>). Gradewick automatically averages the highest scores, marks lower dropped scores clearly, and updates your running average as you enter results throughout term.</p>`,
+  },
+  {
+    q: 'What if a module\'s default weightings don\'t match my stream?',
+    a: `<p>Default assessment weightings come from the Warwick module catalogue, and some modules have multiple assessment streams. In <strong>Modules</strong>, tap any percentage weight (or the edit icon on any component) to adjust weightings to match your exact course handbook.</p>`,
+  },
+  {
     q: 'What is the difference between Confirmed and Provisional year averages?',
     a: `<p>Your <strong>Confirmed average</strong> includes only modules where 100% of weighted components have marks entered, weighted by CATS:</p>
         <div class="help-formula">Confirmed Year Mark = Σ (Module Mark × CATS) ÷ Σ (Completed CATS)</div>
@@ -157,9 +168,9 @@ const FAQS = [
         <p>When adding or editing an assessment component, choose <strong>Other</strong> in the category picker to define any custom category (such as Lab Report, Presentation, or Viva).</p>`,
   },
   {
-    q: 'Where is my data stored? How do backups work?',
-    a: `<p>All data — including academic years, grades, checklists, settings, and class timetables — is stored locally in your browser's <code>localStorage</code>. Nothing is sent to a server.</p>
-        <p>Use <strong>Data &amp; Privacy</strong> in the sidebar to download a CSV spreadsheet or full JSON backup, and to restore from a backup with a preview before replacing anything.</p>`,
+    q: 'Where is my data stored? How do backups and analytics work?',
+    a: `<p>All personal data — including academic years, grades, checklists, settings, and class timetables — is stored locally in your browser's <code>localStorage</code> and never leaves your device.</p>
+        <p>Gradewick uses cookieless, privacy-first Cloudflare Web Analytics solely to measure aggregate page load speed and uptime (no cookies, no user IDs, no grade data). Use <strong>Data &amp; Privacy</strong> in the sidebar to download a CSV spreadsheet or full JSON backup anytime.</p>`,
   },
   {
     q: 'Are there keyboard shortcuts?',

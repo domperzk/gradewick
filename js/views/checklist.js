@@ -1,5 +1,5 @@
 import { getYear, persist } from '../state.js';
-import { hasEnteredMark } from '../calculations.js';
+import { getComponentScore } from '../calculations.js';
 import { daysUntilDate, escapeHTML, makeId, parseDate } from '../utils.js';
 import { icon } from '../icons.js';
 import { closeOverlay, confirmDialog, openOverlay } from '../ui/modal.js';
@@ -41,7 +41,7 @@ function statusSelect(yid, mid, topicId, subtopicId, currentStatus) {
 
 function getNextAssessmentForModule(yr, mod) {
   const upcoming = (mod.components || [])
-    .filter((c) => !hasEnteredMark(yr.marks?.[c.id]))
+    .filter((c) => !getComponentScore(c, yr.marks).isComplete)
     .map((c) => {
       const d = parseDate(c.date);
       const du = d ? daysUntilDate(d) : null;

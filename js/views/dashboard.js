@@ -1,12 +1,12 @@
 import { APP } from '../state.js';
 import {
   borderlineZone,
+  getComponentScore,
   getGradeThresholds,
   getTargetThresholds,
   getThresholdByMin,
   gradeClass,
   gradeColor,
-  hasEnteredMark,
   modEnteredWeight,
   modPartial,
   modTotal,
@@ -168,8 +168,8 @@ function getUpcomingDeadlines(yr, limit = 5) {
       const d = parseDate(comp.date);
       if (!d) return;
       const du = daysUntilDate(d);
-      const rawMark = yr.marks?.[comp.id];
-      const graded = hasEnteredMark(rawMark);
+      const sc = getComponentScore(comp, yr.marks);
+      const graded = sc.isComplete;
       // Include upcoming deadlines AND overdue ungraded items so nothing gets hidden
       if (du < 0 && graded) return;
       items.push({
@@ -183,7 +183,7 @@ function getUpcomingDeadlines(yr, limit = 5) {
         daysUntil: du,
         category: comp.category || 'Coursework',
         graded,
-        mark: graded ? parseFloat(rawMark) : null,
+        mark: sc.hasMark && sc.effectiveMark !== null ? sc.effectiveMark : null,
       });
     });
   });

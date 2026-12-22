@@ -110,6 +110,39 @@ async function ensureCoursesLoaded() {
   }
 }
 
+const DEPT_ALIASES = {
+  'Mathematics Institute': 'maths math mathematics mmath',
+  'Department of Computer Science': 'cs compsci computing software cyber',
+  'Department of Statistics': 'stats stat morse data science',
+  'Warwick Business School': 'wbs business management finance accounting',
+  'Economics': 'econ econs ppe epais',
+  'Department of Politics & International Studies': 'pais politics ppe ir international',
+  'School of Engineering': 'eng engineering mechanical civil electrical systems',
+  'Department of Physics': 'phys physics astrophysics',
+  'Department of Chemistry': 'chem chemistry',
+  'School of Life Sciences': 'bio biology biomed biochemistry neuroscience',
+  'Warwick Medical School': 'wms medicine medical health',
+  'Department of Psychology': 'psych psychology',
+  'Law School': 'law llb legal',
+  'Global Sustainable Development': 'gsd sustainability',
+  'School of Modern Languages & Cultures': 'smlc languages french german spanish italian',
+  'WMG (Warwick Manufacturing Group)': 'wmg cyber manufacturing',
+  'English & Comparative Literary Studies': 'english lit literature',
+};
+
+function deptMatchesQuery(dept, q) {
+  if (!q) return true;
+  const lowDept = dept.toLowerCase();
+  if (lowDept.includes(q)) return true;
+  const alias = DEPT_ALIASES[dept];
+  if (alias && alias.includes(q)) return true;
+  return _courses.some(
+    (c) =>
+      c.department === dept &&
+      ((c.course || '').toLowerCase().includes(q) || (c.ucas || '').toLowerCase().includes(q))
+  );
+}
+
 async function renderDepts(query = '') {
   const ok = await ensureCoursesLoaded();
   if (!ok) return;
@@ -117,7 +150,7 @@ async function renderDepts(query = '') {
   if (!grid) return;
 
   const q = query.trim().toLowerCase();
-  const depts = getDepts().filter((d) => !q || d.toLowerCase().includes(q));
+  const depts = getDepts().filter((d) => deptMatchesQuery(d, q));
   if (!depts.length) {
     grid.innerHTML = '<div class="muted-note" style="grid-column:1/-1;padding:12px 0">No departments match your search.</div>';
     return;
@@ -169,7 +202,7 @@ function renderWeightingControls(numYears) {
   const inputs = _yearWeightings.map((w, i) => `
     <label class="cp-wt-field">
       <span>Year ${i + 1} (%)</span>
-      <input type="number" class="form-inp form-inp-mono form-inp-xs" data-wt-year="${i}" min="0" max="100" step="0.5" value="${w}" />
+      <input type="number" inputmode="decimal" class="form-inp form-inp-mono form-inp-xs" data-wt-year="${i}" min="0" max="100" step="0.5" value="${w}" />
     </label>
   `).join('');
 
@@ -201,7 +234,8 @@ function renderPreview() {
     hdr.innerHTML = `
       <div class="cp-preview-header-title">${escapeHTML(c.course)}</div>
       <div class="cp-preview-header-meta">${escapeHTML([c.department, c.qualification, c.duration, c.ucas ? `UCAS ${c.ucas}` : ''].filter(Boolean).join(' · '))}</div>
-      <div class="cp-preview-header-counts">${totalMods} core module${totalMods !== 1 ? 's' : ''} across ${numYears} year${numYears !== 1 ? 's' : ''} · ${withAssessments} with full assessment breakdowns</div>
+      <div class="cp-preview-header-counts">${totalMods} core module${totalMods !== 1 ? 's' : ''} across ${numYears} year${numYears !== 1 ? 's' : ''} · ${withAssessments} with suggested assessment weightings</div>
+      <div class="cp-preview-note">Weightings are defaults from the Warwick catalogue — you can adjust any weighting or add Best N of M assignment rules in <strong>Modules</strong> after importing.</div>
     `;
   }
 
@@ -350,6 +384,8 @@ async function confirmCourseImport() {
         openBook: '',
         passFail: false,
         cappedAt: null,
+        subItems: [],
+        bestOf: null,
       }));
 
       targetYear.modules.push({

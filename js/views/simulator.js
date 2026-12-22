@@ -164,7 +164,7 @@ export function buildSimulator(yr) {
                    data-action="sim-comp-slider" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(mod.id)}" data-cid="${escapeHTML(c.id)}" />
           </div>
           <input id="futcomp-${escapeHTML(yr.id)}-${escapeHTML(mod.id)}-${escapeHTML(c.id)}"
-                 class="inp inp-num" type="number" min="0" max="100" step="0.1" value="${st.value.toFixed(1)}"
+                 class="inp inp-num" type="number" inputmode="decimal" min="0" max="100" step="0.1" value="${st.value.toFixed(1)}"
                  aria-label="Simulated mark for ${escapeHTML(c.name)}"
                  data-action="sim-comp-input" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(mod.id)}" data-cid="${escapeHTML(c.id)}" />`;
 
@@ -188,7 +188,7 @@ export function buildSimulator(yr) {
             <button type="button" class="btn btn-ghost btn-xs" data-action="sim-fill-mod" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(mod.id)}" data-val="70">First (70%)</button>
             <button type="button" class="btn btn-ghost btn-xs" data-action="sim-fill-mod" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(mod.id)}" data-val="60">2:1 (60%)</button>
             <button type="button" class="btn btn-ghost btn-xs" data-action="sim-solve-mod" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(mod.id)}" data-target="${selTarget}">Solve for ${escapeHTML(targetObj.label)}</button>
-            <input id="futall-${escapeHTML(yr.id)}-${escapeHTML(mod.id)}" type="number" class="inp inp-num"
+            <input id="futall-${escapeHTML(yr.id)}-${escapeHTML(mod.id)}" type="number" inputmode="decimal" class="inp inp-num"
                    value="${unlockedAvg.toFixed(1)}" min="0" max="100" step="0.1"
                    aria-label="Set all unlocked assessments in ${escapeHTML(mod.code)}"
                    data-action="sim-mod-all" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(mod.id)}" />

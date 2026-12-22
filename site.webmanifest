@@ -1,0 +1,22 @@
+{
+  "name": "Gradewick — University of Warwick Grade Tracker",
+  "short_name": "Gradewick",
+  "description": "Local-first University of Warwick grade tracker, degree calculator, what-if exam simulator, and Tabula timetable viewer.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F7F5",
+  "theme_color": "#4C1D6E",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon-32x32.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

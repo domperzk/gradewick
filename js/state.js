@@ -214,6 +214,24 @@ export function migrateData(data = APP) {
         c.passFail = !!c.passFail;
         c.cappedAt = c.cappedAt !== undefined && c.cappedAt !== null && c.cappedAt !== '' ? Number(c.cappedAt) : null;
         if (!c.category || c.category === 'Coursework & Essays') c.category = 'Coursework';
+        c.subItems = Array.isArray(c.subItems)
+          ? c.subItems.map((si, idx) => ({
+              id: si?.id || makeId('si'),
+              name: String(si?.name || '').trim() || `Item ${idx + 1}`,
+              mark:
+                si?.mark !== '' && si?.mark !== null && si?.mark !== undefined && Number.isFinite(parseFloat(si.mark))
+                  ? Math.min(100, Math.max(0, parseFloat(si.mark)))
+                  : '',
+            }))
+          : [];
+        c.bestOf =
+          c.bestOf !== undefined &&
+          c.bestOf !== null &&
+          c.bestOf !== '' &&
+          Number.isFinite(Number(c.bestOf)) &&
+          Number(c.bestOf) >= 1
+            ? Math.floor(Number(c.bestOf))
+            : null;
       });
     });
 
@@ -444,9 +462,15 @@ export function shouldShowBackupBanner() {
   const now = Date.now();
   if (meta.snoozedUntil && now < meta.snoozedUntil) return false;
 
-  const hasMeaningfulData = APP.years.some(
-    (y) => (y.modules?.length || 0) > 0 && Object.values(y.marks || {}).some((v) => v !== '' && v !== null && v !== undefined)
-  );
+  const hasMeaningfulData = APP.years.some((y) => {
+    if (!(y.modules?.length > 0)) return false;
+    if (Object.values(y.marks || {}).some((v) => v !== '' && v !== null && v !== undefined)) return true;
+    return y.modules.some((m) =>
+      (m.components || []).some((c) =>
+        (c.subItems || []).some((si) => si.mark !== '' && si.mark !== null && si.mark !== undefined)
+      )
+    );
+  });
   if (!hasMeaningfulData) return false;
 
   const fourteenDays = 14 * 86400000;

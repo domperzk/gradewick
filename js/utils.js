@@ -121,6 +121,57 @@ export function inferCategory(name) {
   return 'Coursework';
 }
 
+export const GITHUB_REPO_URL = 'https://github.com/domperzk/gradewick';
+
+export function buildModuleReportUrl(mod = null) {
+  const base = `${GITHUB_REPO_URL}/issues/new`;
+  const params = new URLSearchParams();
+  if (mod && (mod.code || mod.name)) {
+    const code = String(mod.code || '').trim().toUpperCase();
+    const name = String(mod.name || '').trim();
+    const comps = (mod.components || [])
+      .map((c) => `- ${c.name}: ${c.passFail ? 'Pass/Fail' : `${c.weight}%`}`)
+      .join('\n') || '- (none listed)';
+    params.set('title', `[Module Data] ${code}${name ? ` ${name}` : ''} — wrong weighting / CATS`);
+    params.set(
+      'body',
+      [
+        '### Module Details',
+        `- **Code:** ${code || 'N/A'}`,
+        `- **Title:** ${name || 'N/A'}`,
+        `- **Current CATS in Gradewick:** ${mod.cats ?? 'N/A'}`,
+        mod.url ? `- **Warwick Module Page:** ${mod.url}` : '',
+        '',
+        '### Current Weightings in Gradewick',
+        comps,
+        '',
+        '### Correct Weightings / CATS',
+        '<!-- Please enter the correct CATS and/or assessment split for your course/stream -->',
+        '',
+      ]
+        .filter((line) => line !== undefined)
+        .join('\n')
+    );
+  } else {
+    params.set('title', '[Module Data] Wrong weighting or CATS');
+    params.set(
+      'body',
+      [
+        '### Module Details',
+        '- **Module Code:** ',
+        '- **Module Title:** ',
+        '- **Course / Year (if multiple streams):** ',
+        '',
+        '### Current vs Correct Weightings / CATS',
+        '- **Currently in Gradewick:** ',
+        '- **Should be:** ',
+        '',
+      ].join('\n')
+    );
+  }
+  return `${base}?${params.toString()}`;
+}
+
 export function downloadFile(filename, content, mimeType) {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);

@@ -101,25 +101,6 @@ export function openCommandPalette() {
 export function initCommandPalette(actions) {
   _actions = actions;
 
-  // Show Ctrl+K on non-Mac platforms
-  const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
-  const hint = document.getElementById('cmdKbdHint');
-  if (hint) hint.textContent = isMac ? '⌘K' : 'Ctrl K';
-
-  document.getElementById('cmdTriggerBtn')?.addEventListener('click', openCommandPalette);
-
-  document.addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      const overlay = document.getElementById('cmdPaletteOverlay');
-      if (overlay?.classList.contains('open')) {
-        closeOverlay('cmdPaletteOverlay');
-      } else if (!isAnyOverlayOpen()) {
-        openCommandPalette();
-      }
-    }
-  });
-
   const input = document.getElementById('cmdInput');
   input?.addEventListener('input', (e) => {
     _items = buildCommands(e.target.value);

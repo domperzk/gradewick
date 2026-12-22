@@ -54,6 +54,10 @@ export async function loadCourses() {
   return _coursesPromise;
 }
 
+export function isModulesLoaded() {
+  return !!_modulesList;
+}
+
 export function getCachedModule(code) {
   if (!_modulesDict || !code) return null;
   const upper = String(code).trim().toUpperCase();

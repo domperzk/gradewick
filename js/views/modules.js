@@ -1,19 +1,22 @@
 import { APP, getYear, persist } from '../state.js';
 import {
-  effectiveComponentMark,
+  evalSubItems,
+  getComponentScore,
   getWeightedComponents,
   gradeClass,
   gradeColor,
   hasEnteredMark,
+  hasSubItems,
   modEnteredWeight,
   modPartial,
   modTotal,
   moduleWeightStatus,
   totalCats,
 } from '../calculations.js';
-import { getCachedModule, lookupModule, searchModules } from '../data.js';
+import { getCachedModule, isModulesLoaded, lookupModule, searchModules } from '../data.js';
 import {
   CATEGORIES,
+  buildModuleReportUrl,
   catBadgeHtml,
   daysUntilDate,
   escapeHTML,
@@ -36,6 +39,8 @@ let _ceYid = null;
 let _ceModId = null;
 let _ceCompId = null;
 let _ceCategoryManuallyChosen = false;
+let _ceSubItems = [];
+let _ceBestOf = null;
 
 let _onMutate = null;
 let _onOpenDataPrivacy = null;
@@ -81,9 +86,16 @@ export function buildModules(yr) {
     const urlLink = safeUrl
       ? `<a href="${escapeHTML(safeUrl)}" target="_blank" rel="noopener noreferrer" class="mod-url-link" title="Open official Warwick module page">${icon('externalLink', 11)} Module page</a>`
       : '';
+    const reportLink = `<a href="${escapeHTML(buildModuleReportUrl(mod))}" target="_blank" rel="noopener noreferrer" class="mod-report-link" title="Flag outdated Warwick weighting or CATS on GitHub">${icon('flag', 11)} Report wrong weighting / CATS</a>`;
 
     const splitText = mod.split || dictEntry?.split || '';
-    const splitBadge = splitText ? `<span class="mod-split-badge">${escapeHTML(splitText)}</span>` : '';
+    const isMultipleSplit = splitText.toLowerCase() === 'multiple';
+    const splitBadge = splitText
+      ? `<span class="mod-split-badge" title="${isMultipleSplit ? 'Warwick lists multiple assessment patterns for this module — tap any weight to adjust' : escapeHTML(splitText)}">${escapeHTML(splitText)}</span>`
+      : '';
+    const multiSplitHint = isMultipleSplit
+      ? `<div class="mod-multi-hint">${icon('sliders', 13)} <span>Warwick lists multiple assessment streams for this module. Tap any weight below (or the edit icon) to adjust to your stream.</span></div>`
+      : '';
 
     const progress = ws.totalWeight > 0
       ? Math.min(100, Math.max(0, Math.round((ew / ws.totalWeight) * 100)))
@@ -100,15 +112,17 @@ export function buildModules(yr) {
       : '';
 
     const compRows = (mod.components || []).map((c) => {
-      const rawMark = yr.marks?.[c.id];
-      const hasMark = hasEnteredMark(rawMark);
-      const eff = hasMark ? effectiveComponentMark(c, rawMark) : null;
+      const sc = getComponentScore(c, yr.marks);
+      const sub = sc.subSummary;
+      const isSub = !!sub;
       const d = parseDate(c.date);
       const du = d ? daysUntilDate(d) : null;
 
       let statusHtml = '';
-      if (hasMark) {
+      if (sc.isComplete) {
         statusHtml = '<span class="badge badge-ok">Graded</span>';
+      } else if (sc.isPartial) {
+        statusHtml = `<span class="badge badge-partial">${sub.enteredCount}/${sub.bestOf} graded</span>`;
       } else if (d && du < 0) {
         statusHtml = '<span class="badge badge-overdue">Overdue</span>';
       } else if (d) {
@@ -119,36 +133,103 @@ export function buildModules(yr) {
 
       const flags = [];
       if (c.passFail) flags.push('<span class="comp-flag">Pass / Fail</span>');
+      if (isSub) {
+        const ruleTxt = sub.bestOf < sub.totalCount
+          ? `Best ${sub.bestOf} of ${sub.totalCount}`
+          : `Avg of ${sub.totalCount}`;
+        flags.push(`<span class="comp-flag comp-flag-sub">${ruleTxt} · ${sub.enteredCount}/${sub.totalCount}</span>`);
+      }
       if (c.cappedAt !== null && c.cappedAt !== undefined) {
-        const capApplied = hasMark && parseFloat(rawMark) > c.cappedAt;
-        flags.push(`<span class="comp-flag comp-flag-cap">Cap ${c.cappedAt}%${capApplied ? ` (eff ${eff.toFixed(1)}%)` : ''}</span>`);
+        const capApplied = sc.hasMark && sc.rawMark !== null && sc.rawMark > c.cappedAt;
+        flags.push(`<span class="comp-flag comp-flag-cap">Cap ${c.cappedAt}%${capApplied ? ` (eff ${sc.effectiveMark.toFixed(1)}%)` : ''}</span>`);
       }
 
-      return `<tr class="${hasMark ? 'is-graded' : ''}">
-        <td class="comp-name-cell">
-          <div>${escapeHTML(c.name)}</div>
-          ${flags.length ? `<div class="comp-sub-tags">${flags.join('')}</div>` : ''}
-        </td>
-        <td>${catBadgeHtml(c.category)}</td>
-        <td class="comp-wt-cell">${c.passFail ? 'P/F' : `${c.weight}%`}</td>
-        <td>
-          <div class="comp-mark-wrap">
-            <input id="inp-${escapeHTML(c.id)}" class="inp inp-num" type="number" min="0" max="100" step="0.1"
-                   placeholder="—" value="${hasMark ? escapeHTML(rawMark) : ''}"
+      const subTrayId = `subtray-${yr.id}-${mod.id}-${c.id}`;
+      const markCellHtml = isSub
+        ? `<div class="comp-mark-wrap comp-mark-sub-wrap">
+            <button type="button" class="comp-sub-toggle" data-action="toggle-subitems" data-target="${escapeHTML(subTrayId)}" aria-expanded="false">
+              <span class="mono comp-sub-score" style="${sc.effectiveMark !== null ? `color:${gradeColor(sc.effectiveMark)}` : ''}">${sc.effectiveMark !== null ? `${sc.effectiveMark.toFixed(1)}%` : 'Enter'}</span>
+              <span class="comp-sub-toggle-lbl">${sub.enteredCount}/${sub.totalCount}</span>
+              ${icon('chevronDown', 13, 'comp-sub-chev')}
+            </button>
+          </div>`
+        : `<div class="comp-mark-wrap">
+            <input id="inp-${escapeHTML(c.id)}" class="inp inp-num" type="number" inputmode="decimal" min="0" max="100" step="0.1"
+                   placeholder="—" value="${sc.hasMark ? escapeHTML(yr.marks?.[c.id]) : ''}"
                    aria-label="Mark for ${escapeHTML(c.name)}"
                    data-action="comp-mark-input" data-yid="${escapeHTML(yr.id)}" data-cid="${escapeHTML(c.id)}" />
             <span class="comp-mark-unit">%</span>
-          </div>
+          </div>`;
+
+      const mainRow = `<tr class="${sc.isComplete ? 'is-graded' : ''}">
+        <td class="comp-name-cell" data-label="Component">
+          <div class="comp-name-txt">${escapeHTML(c.name)}</div>
+          ${flags.length ? `<div class="comp-sub-tags">${flags.join('')}</div>` : ''}
         </td>
-        <td class="comp-date-cell">${c.date ? fmtDate(c.date) : '—'}</td>
-        <td>${statusHtml}</td>
-        <td>
+        <td data-label="Category">${catBadgeHtml(c.category)}</td>
+        <td class="comp-wt-cell" data-label="Weight">
+          <button type="button" class="comp-wt-btn" title="Edit weight or split into Best N of M"
+                  data-action="open-comp-edit" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(mod.id)}" data-cid="${escapeHTML(c.id)}">
+            ${c.passFail ? 'P/F' : `${c.weight}%`}
+          </button>
+        </td>
+        <td data-label="Mark">${markCellHtml}</td>
+        <td class="comp-date-cell" data-label="Date">${c.date ? fmtDate(c.date) : '—'}</td>
+        <td data-label="Status">${statusHtml}</td>
+        <td class="comp-actions-cell">
           <button type="button" class="icon-btn" aria-label="Edit ${escapeHTML(c.name)}" title="Edit component"
                   data-action="open-comp-edit" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(mod.id)}" data-cid="${escapeHTML(c.id)}">
             ${icon('edit', 14)}
           </button>
         </td>
       </tr>`;
+
+      if (!isSub) return mainRow;
+
+      const subItemCards = (c.subItems || []).map((si) => {
+        const isCounted = sub.countedIds.has(si.id);
+        const isDropped = sub.droppedIds.has(si.id);
+        const stateCls = isDropped ? 'is-dropped' : isCounted ? 'is-counted' : '';
+        const badgeTxt = isDropped ? 'Dropped' : isCounted ? 'Counts' : '';
+        return `<div class="subitem-inline-card ${stateCls}">
+          <div class="subitem-inline-top">
+            <span class="subitem-inline-name">${escapeHTML(si.name)}</span>
+            ${badgeTxt ? `<span class="subitem-pill ${isDropped ? 'is-dropped' : 'is-counted'}">${badgeTxt}</span>` : ''}
+          </div>
+          <div class="comp-mark-wrap">
+            <input id="subinp-${escapeHTML(c.id)}-${escapeHTML(si.id)}" class="inp inp-num subitem-inline-inp"
+                   type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="—"
+                   value="${hasEnteredMark(si.mark) ? escapeHTML(si.mark) : ''}"
+                   aria-label="${escapeHTML(c.name)} — ${escapeHTML(si.name)} mark"
+                   data-action="comp-subitem-mark" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(mod.id)}" data-cid="${escapeHTML(c.id)}" data-siid="${escapeHTML(si.id)}" />
+            <span class="comp-mark-unit">%</span>
+          </div>
+        </div>`;
+      }).join('');
+
+      const ruleSummary = sub.bestOf < sub.totalCount
+        ? `Best ${sub.bestOf} of ${sub.totalCount} count${sub.droppedIds.size ? ` · ${sub.droppedIds.size} lowest dropped` : ''}`
+        : `Average of all ${sub.totalCount} items`;
+
+      const subRow = `<tr class="comp-subitems-row" id="${escapeHTML(subTrayId)}">
+        <td colspan="7">
+          <div class="subitem-inline-tray">
+            <div class="subitem-inline-hdr">
+              <div class="subitem-inline-meta">
+                <strong>${escapeHTML(ruleSummary)}</strong>
+                ${sub.effectiveAvg !== null ? `<span class="mono" style="color:${gradeColor(sub.effectiveAvg)};font-weight:600">→ ${sub.effectiveAvg.toFixed(1)}%</span>` : ''}
+              </div>
+              <button type="button" class="btn btn-ghost btn-xs"
+                      data-action="open-comp-edit" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(mod.id)}" data-cid="${escapeHTML(c.id)}">
+                ${icon('sliders', 12)} Edit rule / items
+              </button>
+            </div>
+            <div class="subitem-inline-grid">${subItemCards}</div>
+          </div>
+        </td>
+      </tr>`;
+
+      return mainRow + subRow;
     }).join('');
 
     let weightedHtml = '';
@@ -158,7 +239,7 @@ export function buildModules(yr) {
         <span class="mod-wscore" style="color:${gradeColor(total)}">${total.toFixed(1)}% · ${escapeHTML(gradeClass(total))}</span>
       </div>`;
     } else if (partial && partial.runningAvg !== null) {
-      const remaining = getWeightedComponents(mod).filter((c) => !hasEnteredMark(yr.marks?.[c.id])).length;
+      const remaining = getWeightedComponents(mod).filter((c) => !getComponentScore(c, yr.marks).isComplete).length;
       weightedHtml = `<div class="mod-weighted">
         <span class="mod-wlbl">Running average (${remaining} assessment${remaining !== 1 ? 's' : ''} remaining)</span>
         <span class="mod-wscore" style="color:var(--tx2)">${partial.runningAvg.toFixed(1)}% · ${partial.earnedPoints.toFixed(1)}/${ew} pts</span>
@@ -185,12 +266,13 @@ export function buildModules(yr) {
             ${icon('edit', 14)}
           </button>
         </div>
-        ${urlLink ? `<div class="mod-url-row">${urlLink}</div>` : ''}
+        <div class="mod-url-row">${urlLink}${reportLink}</div>
         ${weightWarnHtml}
         <div class="mod-progress-bar-track"><div class="mod-progress-bar-fill" style="width:${progress}%"></div></div>
         <div class="mod-progress-label">${progress}% graded</div>
       </div>
       <div class="mod-body" id="modbody-${escapeHTML(yr.id)}-${escapeHTML(mod.id)}">
+        ${multiSplitHint}
         <div class="comp-tbl-wrap">
           <table class="comp-tbl">
             <thead>
@@ -249,6 +331,13 @@ export function openModEdit(yid, modId = null) {
   document.getElementById('me-name').value = mod ? mod.name : '';
   document.getElementById('me-cats').value = mod ? mod.cats : '';
   document.getElementById('deleteModBtn').style.display = mod ? 'inline-flex' : 'none';
+
+  const modReportBar = document.getElementById('modReportBar');
+  const modReportLink = document.getElementById('modReportLink');
+  if (modReportBar && modReportLink) {
+    modReportBar.hidden = !mod;
+    if (mod) modReportLink.href = buildModuleReportUrl(mod);
+  }
 
   const catSection = document.getElementById('modCatalogueSection');
   const searchInp = document.getElementById('me-catalogue-search');
@@ -332,6 +421,8 @@ async function saveModEdit() {
       openBook: '',
       passFail: false,
       cappedAt: null,
+      subItems: [],
+      bestOf: null,
     }));
 
     yr.modules.push({
@@ -464,6 +555,172 @@ function selectOpenBook(val) {
   });
 }
 
+function getSubItemBaseName() {
+  const raw = (document.getElementById('ce-name')?.value || '').trim();
+  const low = raw.toLowerCase();
+  if (low.includes('quiz')) return 'Quiz';
+  if (low.includes('sheet')) return 'Sheet';
+  if (low.includes('lab')) return 'Lab';
+  if (low.includes('test')) return 'Test';
+  if (low.includes('essay')) return 'Essay';
+  if (low.includes('homework') || low.includes('hw')) return 'Homework';
+  return 'Assignment';
+}
+
+function syncSubItemsFromDOM() {
+  const listEl = document.getElementById('ce-subItemsList');
+  if (!listEl) return;
+  listEl.querySelectorAll('.subitem-edit-row').forEach((row) => {
+    const item = _ceSubItems.find((s) => s.id === row.dataset.siId);
+    if (!item) return;
+    const nameInp = row.querySelector('.subitem-edit-name');
+    const markInp = row.querySelector('.subitem-edit-mark');
+    if (nameInp) item.name = nameInp.value;
+    if (markInp) {
+      const raw = markInp.value.trim();
+      if (raw === '') item.mark = '';
+      else {
+        const n = parseFloat(raw);
+        item.mark = Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : '';
+      }
+    }
+  });
+  const bestEl = document.getElementById('ce-bestOf');
+  if (bestEl) {
+    const raw = bestEl.value.trim();
+    const n = parseInt(raw, 10);
+    _ceBestOf = raw !== '' && Number.isFinite(n) && n >= 1 ? n : null;
+  }
+}
+
+function updateSubItemsPreviewOnly() {
+  const totalEl = document.getElementById('ce-bestOfTotal');
+  if (totalEl) totalEl.textContent = `of ${_ceSubItems.length}`;
+
+  const capped = !!document.getElementById('ce-capped')?.checked;
+  const capValRaw = parseFloat(document.getElementById('ce-capVal')?.value);
+  const cappedAt = capped && Number.isFinite(capValRaw) ? Math.max(0, Math.min(100, capValRaw)) : null;
+
+  const evalRes = evalSubItems({
+    subItems: _ceSubItems,
+    bestOf: _ceBestOf,
+    cappedAt,
+  });
+
+  // Update Counted / Dropped pills in place
+  const listEl = document.getElementById('ce-subItemsList');
+  if (listEl && evalRes) {
+    listEl.querySelectorAll('.subitem-edit-row').forEach((row) => {
+      const id = row.dataset.siId;
+      const badge = row.querySelector('.subitem-pill');
+      const isCounted = evalRes.countedIds.has(id);
+      const isDropped = evalRes.droppedIds.has(id);
+      row.classList.toggle('is-counted', isCounted);
+      row.classList.toggle('is-dropped', isDropped);
+      if (badge) {
+        badge.className = `subitem-pill ${isDropped ? 'is-dropped' : isCounted ? 'is-counted' : 'is-empty'}`;
+        badge.textContent = isDropped ? 'Dropped' : isCounted ? 'Counts' : '—';
+      }
+    });
+  }
+
+  const prevEl = document.getElementById('ce-subItemsPreview');
+  if (!prevEl) return;
+  if (!evalRes) {
+    prevEl.innerHTML = 'Add at least one assignment below.';
+    return;
+  }
+  const ruleLbl = evalRes.bestOf < evalRes.totalCount
+    ? `Best ${evalRes.bestOf} of ${evalRes.totalCount}`
+    : `All ${evalRes.totalCount} averaged`;
+  if (evalRes.effectiveAvg === null) {
+    prevEl.innerHTML = `<span>${ruleLbl}</span><span class="muted-note">Enter marks below to preview average</span>`;
+  } else {
+    const droppedNote = evalRes.droppedIds.size
+      ? ` · ${evalRes.droppedIds.size} dropped`
+      : '';
+    prevEl.innerHTML = `<span>${ruleLbl}${droppedNote}</span><strong class="mono" style="color:${gradeColor(evalRes.effectiveAvg)}">${evalRes.effectiveAvg.toFixed(1)}%</strong>`;
+  }
+}
+
+function renderSubItemsEditor() {
+  const useEl = document.getElementById('ce-useSubItems');
+  const wrap = document.getElementById('ce-subItemsWrap');
+  const markInp = document.getElementById('ce-mark');
+  const markHelp = document.getElementById('ce-mark-sub-note');
+  const bestEl = document.getElementById('ce-bestOf');
+  const genEl = document.getElementById('ce-genCount');
+  const listEl = document.getElementById('ce-subItemsList');
+
+  const enabled = !!useEl?.checked;
+  if (wrap) wrap.hidden = !enabled;
+  if (markInp) {
+    markInp.disabled = enabled;
+    if (enabled) markInp.placeholder = 'Auto';
+    else markInp.placeholder = 'Optional';
+  }
+  if (markHelp) markHelp.hidden = !enabled;
+
+  if (!enabled) return;
+
+  if (bestEl) {
+    bestEl.max = String(Math.max(1, _ceSubItems.length));
+    bestEl.value = _ceBestOf ? String(Math.min(_ceBestOf, Math.max(1, _ceSubItems.length))) : '';
+  }
+  if (genEl && _ceSubItems.length >= 2) {
+    genEl.value = String(_ceSubItems.length);
+  }
+
+  if (listEl) {
+    listEl.innerHTML = _ceSubItems.map((si, idx) => `
+      <div class="subitem-edit-row" data-si-id="${escapeHTML(si.id)}">
+        <input type="text" class="form-inp subitem-edit-name" value="${escapeHTML(si.name)}" placeholder="Item ${idx + 1}" aria-label="Sub-assignment ${idx + 1} name" />
+        <div class="comp-mark-wrap">
+          <input type="number" inputmode="decimal" class="form-inp form-inp-mono subitem-edit-mark" min="0" max="100" step="0.1"
+                 placeholder="—" value="${hasEnteredMark(si.mark) ? escapeHTML(si.mark) : ''}" aria-label="${escapeHTML(si.name || `Item ${idx + 1}`)} mark" />
+          <span class="comp-mark-unit">%</span>
+        </div>
+        <span class="subitem-pill is-empty">—</span>
+        <button type="button" class="icon-btn icon-btn-danger" data-remove-subitem="${escapeHTML(si.id)}" aria-label="Remove ${escapeHTML(si.name || `Item ${idx + 1}`)}" title="Remove">
+          ${icon('x', 13)}
+        </button>
+      </div>
+    `).join('');
+  }
+
+  updateSubItemsPreviewOnly();
+}
+
+function updateWeightSumHint() {
+  const hintEl = document.getElementById('ce-weightSumHint');
+  if (!hintEl) return;
+  const yr = getYear(_ceYid);
+  const mod = yr?.modules.find((m) => m.id === _ceModId);
+  if (!mod) {
+    hintEl.hidden = true;
+    return;
+  }
+  const passFail = !!document.getElementById('ce-passFail')?.checked;
+  const rawW = parseFloat(document.getElementById('ce-weight')?.value);
+  const draftW = passFail ? 0 : (Number.isFinite(rawW) ? Math.max(0, Math.min(100, rawW)) : 0);
+
+  const otherSum = (mod.components || [])
+    .filter((c) => c.id !== _ceCompId && !c.passFail)
+    .reduce((s, c) => s + (Number(c.weight) || 0), 0);
+  const nextTotal = roundMark(otherSum + draftW) || 0;
+
+  hintEl.hidden = false;
+  if (nextTotal === 100) {
+    hintEl.className = 'weight-sum-hint is-ok';
+    hintEl.textContent = `Module weights total 100%`;
+  } else {
+    const diff = roundMark(Math.abs(100 - nextTotal));
+    const dir = nextTotal < 100 ? `${diff}% short of 100%` : `${diff}% over 100%`;
+    hintEl.className = 'weight-sum-hint is-warn';
+    hintEl.textContent = `Module weights will total ${nextTotal}% (${dir})`;
+  }
+}
+
 export function openCompEdit(yid, modId, compId = null) {
   _ceYid = yid;
   _ceModId = modId;
@@ -478,7 +735,7 @@ export function openCompEdit(yid, modId, compId = null) {
   document.getElementById('compEditTitle').textContent = comp ? 'Edit Component' : 'Add Component';
   document.getElementById('ce-name').value = comp ? comp.name : '';
   document.getElementById('ce-weight').value = comp ? comp.weight : '';
-  const markVal = comp && hasEnteredMark(yr?.marks?.[comp.id]) ? yr.marks[comp.id] : '';
+  const markVal = comp && !hasSubItems(comp) && hasEnteredMark(yr?.marks?.[comp.id]) ? yr.marks[comp.id] : '';
   document.getElementById('ce-mark').value = markVal;
   document.getElementById('ce-date').value = comp?.date || '';
   document.getElementById('ce-time').value = comp?.time || '';
@@ -497,8 +754,26 @@ export function openCompEdit(yid, modId, compId = null) {
   if (capWrap) capWrap.hidden = !hasCap;
   if (capVal) capVal.value = hasCap ? comp.cappedAt : 40;
 
+  // Sub-items ("Best N of M")
+  const useSubCheck = document.getElementById('ce-useSubItems');
+  const existingSub = hasSubItems(comp);
+  _ceSubItems = existingSub
+    ? comp.subItems.map((si) => ({ id: si.id || makeId('si'), name: si.name || '', mark: si.mark ?? '' }))
+    : [];
+  _ceBestOf = existingSub ? (comp.bestOf || null) : null;
+  if (useSubCheck) useSubCheck.checked = existingSub;
+  renderSubItemsEditor();
+
   selectOpenBook(comp?.openBook || '');
   document.getElementById('deleteCompBtn').style.display = comp ? 'inline-flex' : 'none';
+
+  const compReportBar = document.getElementById('compReportBar');
+  const compReportLink = document.getElementById('compReportLink');
+  if (compReportBar && compReportLink) {
+    compReportBar.hidden = !mod;
+    if (mod) compReportLink.href = buildModuleReportUrl(mod);
+  }
+  updateWeightSumHint();
 
   const savedCat = comp ? (comp.category || 'Coursework') : 'Coursework';
   const isCustom = !CATEGORIES[savedCat];
@@ -529,6 +804,23 @@ function saveCompEdit() {
   const capValRaw = parseFloat(document.getElementById('ce-capVal')?.value);
   const cappedAt = capped && Number.isFinite(capValRaw) ? Math.max(0, Math.min(100, capValRaw)) : null;
 
+  const useSub = !!document.getElementById('ce-useSubItems')?.checked;
+  let subItems = [];
+  let bestOf = null;
+  if (useSub) {
+    syncSubItemsFromDOM();
+    subItems = _ceSubItems.map((si, idx) => ({
+      id: si.id || makeId('si'),
+      name: String(si.name || '').trim() || `Item ${idx + 1}`,
+      mark: hasEnteredMark(si.mark) ? Math.min(100, Math.max(0, parseFloat(si.mark))) : '',
+    }));
+    if (!subItems.length) {
+      showToast('Add at least one sub-assignment or uncheck split mode.');
+      return;
+    }
+    bestOf = _ceBestOf && _ceBestOf >= 1 ? Math.min(subItems.length, _ceBestOf) : null;
+  }
+
   const date = document.getElementById('ce-date').value.trim();
   const time = document.getElementById('ce-time').value.trim();
   const duration = document.getElementById('ce-duration').value.trim();
@@ -551,19 +843,22 @@ function saveCompEdit() {
     const comp = mod.components.find((c) => c.id === _ceCompId);
     if (comp) {
       Object.assign(comp, {
-        name, category, weight, date, time, duration, location, readingTime, seat, openBook, passFail, cappedAt,
+        name, category, weight, date, time, duration, location, readingTime, seat, openBook, passFail, cappedAt, subItems, bestOf,
       });
     }
   } else {
     targetId = makeId('c');
     mod.components.push({
       id: targetId,
-      name, category, weight, date, time, duration, location, readingTime, seat, openBook, passFail, cappedAt,
+      name, category, weight, date, time, duration, location, readingTime, seat, openBook, passFail, cappedAt, subItems, bestOf,
     });
   }
 
   if (!yr.marks) yr.marks = {};
-  if (markStr === '') {
+  if (useSub) {
+    // Sub-items are now the source of truth for this component's mark
+    delete yr.marks[targetId];
+  } else if (markStr === '') {
     delete yr.marks[targetId];
   } else {
     const parsedMark = parseFloat(markStr);
@@ -574,7 +869,10 @@ function saveCompEdit() {
 
   persist();
   closeOverlay('compEditOverlay');
-  _onMutate?.(_ceYid);
+  const openOpts = useSub
+    ? { keepOpenCardId: `modcard-${_ceYid}-${_ceModId}`, keepOpenSubId: `subtray-${_ceYid}-${_ceModId}-${targetId}` }
+    : { keepOpenCardId: `modcard-${_ceYid}-${_ceModId}` };
+  _onMutate?.(_ceYid, openOpts);
   showToast(_ceCompId ? 'Component updated.' : 'Component added.');
 }
 
@@ -633,8 +931,16 @@ export async function clearYearScores(yid) {
   });
   if (!ok) return;
 
-  const snapshot = JSON.parse(JSON.stringify(yr.marks || {}));
+  const snapshotMarks = JSON.parse(JSON.stringify(yr.marks || {}));
+  const snapshotMods = JSON.parse(JSON.stringify(yr.modules || []));
   yr.marks = {};
+  (yr.modules || []).forEach((m) => {
+    (m.components || []).forEach((c) => {
+      if (Array.isArray(c.subItems)) {
+        c.subItems.forEach((si) => { si.mark = ''; });
+      }
+    });
+  });
   persist();
   _onMutate?.(yid);
 
@@ -642,7 +948,8 @@ export async function clearYearScores(yid) {
     undoFn: () => {
       const target = getYear(yid);
       if (!target) return;
-      target.marks = snapshot;
+      target.marks = snapshotMarks;
+      target.modules = snapshotMods;
       persist();
       _onMutate?.(yid);
       showToast(`Restored marks for ${target.label}.`);
@@ -707,6 +1014,10 @@ export function initModulesView({ onMutate, onOpenDataPrivacy }) {
         resultsEl.classList.remove('open');
       }
       return;
+    }
+    if (!isModulesLoaded() && resultsEl) {
+      resultsEl.innerHTML = '<div class="muted-note" style="padding:10px 12px">Loading Warwick module catalogue…</div>';
+      resultsEl.classList.add('open');
     }
     try {
       const matches = await searchModules(q, 16);
@@ -785,9 +1096,74 @@ export function initModulesView({ onMutate, onOpenDataPrivacy }) {
     const inferred = inferCategory(e.target.value);
     selectCat(inferred, { manual: false });
   });
+  document.getElementById('ce-weight')?.addEventListener('input', updateWeightSumHint);
+  document.getElementById('ce-passFail')?.addEventListener('change', updateWeightSumHint);
   document.getElementById('ce-capped')?.addEventListener('change', (e) => {
     const wrap = document.getElementById('ce-capWrap');
     if (wrap) wrap.hidden = !e.target.checked;
+    if (document.getElementById('ce-useSubItems')?.checked) updateSubItemsPreviewOnly();
+  });
+  document.getElementById('ce-capVal')?.addEventListener('input', () => {
+    if (document.getElementById('ce-useSubItems')?.checked) updateSubItemsPreviewOnly();
+  });
+
+  // Best N of M sub-items editor listeners
+  document.getElementById('ce-useSubItems')?.addEventListener('change', (e) => {
+    if (e.target.checked && _ceSubItems.length === 0) {
+      const base = getSubItemBaseName();
+      const defaultCount = 5;
+      _ceSubItems = Array.from({ length: defaultCount }, (_, i) => ({
+        id: makeId('si'),
+        name: `${base} ${i + 1}`,
+        mark: '',
+      }));
+      _ceBestOf = 4;
+    }
+    renderSubItemsEditor();
+  });
+
+  document.getElementById('ce-bestOf')?.addEventListener('input', () => {
+    syncSubItemsFromDOM();
+    updateSubItemsPreviewOnly();
+  });
+
+  document.getElementById('ce-genSubItemsBtn')?.addEventListener('click', () => {
+    syncSubItemsFromDOM();
+    const raw = parseInt(document.getElementById('ce-genCount')?.value, 10);
+    const targetCount = Number.isFinite(raw) ? Math.max(1, Math.min(30, raw)) : 5;
+    const base = getSubItemBaseName();
+    if (targetCount > _ceSubItems.length) {
+      for (let i = _ceSubItems.length; i < targetCount; i++) {
+        _ceSubItems.push({ id: makeId('si'), name: `${base} ${i + 1}`, mark: '' });
+      }
+    } else if (targetCount < _ceSubItems.length) {
+      _ceSubItems = _ceSubItems.slice(0, targetCount);
+    }
+    if (_ceBestOf && _ceBestOf > _ceSubItems.length) _ceBestOf = _ceSubItems.length;
+    renderSubItemsEditor();
+  });
+
+  document.getElementById('ce-addSubItemBtn')?.addEventListener('click', () => {
+    syncSubItemsFromDOM();
+    const base = getSubItemBaseName();
+    _ceSubItems.push({ id: makeId('si'), name: `${base} ${_ceSubItems.length + 1}`, mark: '' });
+    renderSubItemsEditor();
+  });
+
+  document.getElementById('ce-subItemsList')?.addEventListener('input', () => {
+    syncSubItemsFromDOM();
+    updateSubItemsPreviewOnly();
+  });
+
+  document.getElementById('ce-subItemsList')?.addEventListener('click', (e) => {
+    const remBtn = e.target.closest('[data-remove-subitem]');
+    if (!remBtn) return;
+    syncSubItemsFromDOM();
+    _ceSubItems = _ceSubItems.filter((s) => s.id !== remBtn.dataset.removeSubitem);
+    if (_ceBestOf && _ceBestOf > _ceSubItems.length) {
+      _ceBestOf = _ceSubItems.length || null;
+    }
+    renderSubItemsEditor();
   });
 
   document.getElementById('compSaveBtn')?.addEventListener('click', saveCompEdit);

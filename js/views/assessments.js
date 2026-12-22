@@ -1,5 +1,5 @@
 import { UI_STATE, getYear, persist } from '../state.js';
-import { gradeClass, gradeColor, hasEnteredMark } from '../calculations.js';
+import { getComponentScore, gradeClass, gradeColor, hasEnteredMark, hasSubItems } from '../calculations.js';
 import {
   STANDARD_CATEGORIES,
   catBadgeHtml,
@@ -12,7 +12,6 @@ import {
 import { icon } from '../icons.js';
 import { closeOverlay, openOverlay } from '../ui/modal.js';
 import { showToast } from '../ui/toast.js';
-import { parseIcal } from './timetable.js';
 
 let _onMutate = null;
 let _onOpenCompEdit = null;
@@ -54,8 +53,8 @@ export function buildAssessments(yr) {
       const cat = c.category || 'Coursework';
       if (!STANDARD_CATEGORIES.includes(cat)) customCats.add(cat);
       const d = parseDate(c.date);
-      const rawMark = yr.marks?.[c.id];
-      const graded = hasEnteredMark(rawMark);
+      const sc = getComponentScore(c, yr.marks);
+      const graded = sc.isComplete;
       const daysUntil = d ? daysUntilDate(d) : null;
       const isOverdue = !graded && daysUntil !== null && daysUntil < 0;
       const isPending = !graded && daysUntil !== null && daysUntil >= 0;
@@ -64,7 +63,8 @@ export function buildAssessments(yr) {
         comp: c,
         category: cat,
         date: d,
-        mark: graded ? parseFloat(rawMark) : null,
+        mark: sc.hasMark && sc.effectiveMark !== null ? sc.effectiveMark : null,
+        score: sc,
         graded,
         daysUntil,
         isOverdue,
@@ -238,12 +238,27 @@ function buildAssessmentList(items, yr, sortMode) {
       }
 
       const chips = [];
+      if (item.score?.subSummary) {
+        const s = item.score.subSummary;
+        const lbl = s.bestOf < s.totalCount ? `Best ${s.bestOf}/${s.totalCount}` : `Avg ${s.totalCount}`;
+        chips.push(`<span class="tt-meta-chip">${lbl} · ${s.enteredCount}/${s.totalCount}</span>`);
+      }
       if (c.time) chips.push(`<span class="tt-meta-chip">${icon('clock', 11)} ${escapeHTML(c.time)}${c.duration ? ` · ${escapeHTML(c.duration)}` : ''}</span>`);
       if (c.readingTime) chips.push(`<span class="tt-meta-chip">${icon('bookOpen', 11)} ${escapeHTML(c.readingTime)} reading</span>`);
       if (c.location) chips.push(`<span class="tt-meta-chip">${icon('mapPin', 11)} ${escapeHTML(c.location)}</span>`);
       if (c.seat) chips.push(`<span class="tt-meta-chip">${icon('armchair', 11)} Seat ${escapeHTML(c.seat)}</span>`);
       if (c.openBook === 'yes') chips.push(`<span class="tt-meta-chip is-open">${icon('check', 11)} Open book</span>`);
       else if (c.openBook === 'no') chips.push(`<span class="tt-meta-chip is-closed">${icon('slash', 11)} Closed book</span>`);
+
+      const inlineMarkHtml = item.score?.subSummary
+        ? `<button type="button" class="btn btn-ghost btn-xs tt-sub-mark-btn"
+                   data-action="open-exam-view" data-yid="${escapeHTML(yr.id)}" data-cid="${escapeHTML(c.id)}">
+            ${item.mark !== null ? `${item.mark.toFixed(1)}%` : 'Scores'}
+          </button>`
+        : `<input type="number" inputmode="decimal" class="inp tt-inline-mark" min="0" max="100" step="0.1"
+                 placeholder="Mark" value="${item.graded ? escapeHTML(yr.marks?.[c.id]) : ''}"
+                 aria-label="Mark for ${escapeHTML(c.name)}"
+                 data-action="comp-mark-input" data-yid="${escapeHTML(yr.id)}" data-cid="${escapeHTML(c.id)}" />`;
 
       html += `<div class="tt-item ${sc}">
         <button type="button" class="tt-item-main-btn" data-action="open-exam-view" data-yid="${escapeHTML(yr.id)}" data-cid="${escapeHTML(c.id)}">
@@ -259,10 +274,7 @@ function buildAssessmentList(items, yr, sortMode) {
           </div>
         </button>
         <div class="tt-right">
-          <input type="number" class="inp tt-inline-mark" min="0" max="100" step="0.1"
-                 placeholder="Mark" value="${item.graded ? escapeHTML(item.mark) : ''}"
-                 aria-label="Mark for ${escapeHTML(c.name)}"
-                 data-action="comp-mark-input" data-yid="${escapeHTML(yr.id)}" data-cid="${escapeHTML(c.id)}" />
+          ${inlineMarkHtml}
           ${cdHtml}
           <button type="button" class="icon-btn" aria-label="Edit ${escapeHTML(c.name)}" title="Edit component"
                   data-action="open-comp-edit" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(item.mod.id)}" data-cid="${escapeHTML(c.id)}">
@@ -293,8 +305,8 @@ export function openExamView(yid, compId) {
   if (!mod || !comp) return;
   _examViewContext = { yid, modId: mod.id, compId };
 
-  const rawMark = yr.marks?.[compId];
-  const graded = hasEnteredMark(rawMark);
+  const sc = getComponentScore(comp, yr.marks);
+  const graded = sc.isComplete;
   const d = parseDate(comp.date);
   const du = d ? daysUntilDate(d) : null;
 
@@ -308,6 +320,10 @@ export function openExamView(yid, compId) {
     cdVal.textContent = 'Graded';
     cdVal.className = 'modal-cd-val done';
     cdLbl.textContent = 'Status';
+  } else if (sc.isPartial && sc.subSummary) {
+    cdVal.textContent = `${sc.subSummary.enteredCount} / ${sc.subSummary.bestOf} graded`;
+    cdVal.className = 'modal-cd-val';
+    cdLbl.textContent = 'Progress';
   } else if (d) {
     const txt = du < 0 ? `Overdue ${Math.abs(du)}d` : du === 0 ? 'Today' : `${du} days`;
     const cls = du <= 7 ? 'urgent' : du <= 14 ? 'soon' : '';
@@ -330,27 +346,70 @@ export function openExamView(yid, compId) {
   if (comp.openBook) grid += `<div class="modal-det"><div class="modal-det-lbl">${icon('book', 12)} Open book</div><div class="modal-det-val">${comp.openBook === 'yes' ? 'Open book' : 'Closed book'}</div></div>`;
   grid += `<div class="modal-det"><div class="modal-det-lbl">${icon('scale', 12)} Weight</div><div class="modal-det-val">${comp.passFail ? 'Pass / Fail' : `${comp.weight}% of module`}</div></div>`;
   grid += `<div class="modal-det"><div class="modal-det-lbl">${icon('layers', 12)} CATS</div><div class="modal-det-val">${mod.cats} CATS</div></div>`;
+  if (sc.subSummary) {
+    const ruleTxt = sc.subSummary.bestOf < sc.subSummary.totalCount
+      ? `Best ${sc.subSummary.bestOf} of ${sc.subSummary.totalCount}`
+      : `Average of ${sc.subSummary.totalCount}`;
+    grid += `<div class="modal-det full"><div class="modal-det-lbl">${icon('sliders', 12)} Scoring rule</div><div class="modal-det-val">${escapeHTML(ruleTxt)}</div></div>`;
+  }
   grid += `<div class="modal-det full" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-    <div><div class="modal-det-lbl">Details</div><div class="muted-note">Update date, time, venue, weight, or exam options</div></div>
+    <div><div class="modal-det-lbl">Details</div><div class="muted-note">Update date, time, venue, weight, or Best N of M rule</div></div>
     <button type="button" class="btn btn-ghost btn-sm" id="evEditCompBtn">${icon('edit', 13)} Edit component</button>
   </div>`;
   document.getElementById('ev-grid').innerHTML = grid;
 
   const markSection = document.getElementById('ev-mark');
-  const mv = graded ? parseFloat(rawMark) : null;
+  const mv = sc.hasMark && sc.effectiveMark !== null ? sc.effectiveMark : null;
   const col = mv !== null ? gradeColor(mv) : 'var(--tx3)';
-  markSection.innerHTML = `
-    ${mv !== null ? `<div style="display:flex;align-items:baseline;gap:12px;margin-bottom:12px">
-      <div class="modal-mark-big" style="color:${col}">${mv.toFixed(1)}%</div>
-      <div style="font-weight:700;color:${col}">${escapeHTML(gradeClass(mv))}</div>
-    </div>` : ''}
-    <div class="ev-mark-editor">
-      <label for="ev-quick-mark" class="sr-only">Mark percentage</label>
-      <input type="number" id="ev-quick-mark" class="form-inp form-inp-mono form-inp-narrow" min="0" max="100" step="0.1" placeholder="Enter mark %" value="${graded ? escapeHTML(rawMark) : ''}" />
-      <button type="button" class="btn btn-primary btn-sm" id="evSaveMarkBtn">Save mark</button>
-      ${graded ? '<button type="button" class="btn btn-ghost btn-sm" id="evClearMarkBtn">Clear</button>' : ''}
-    </div>
-  `;
+
+  if (hasSubItems(comp)) {
+    const sub = sc.subSummary;
+    const subInputs = comp.subItems.map((si) => {
+      const isCounted = sub.countedIds.has(si.id);
+      const isDropped = sub.droppedIds.has(si.id);
+      const pill = isDropped
+        ? '<span class="subitem-pill is-dropped">Dropped</span>'
+        : isCounted
+          ? '<span class="subitem-pill is-counted">Counts</span>'
+          : '<span class="subitem-pill is-empty">—</span>';
+      return `<div class="ev-sub-row ${isDropped ? 'is-dropped' : ''}">
+        <span class="ev-sub-name">${escapeHTML(si.name)}</span>
+        <div class="comp-mark-wrap">
+          <input type="number" inputmode="decimal" class="form-inp form-inp-mono form-inp-xs ev-sub-inp"
+                 data-ev-siid="${escapeHTML(si.id)}" min="0" max="100" step="0.1" placeholder="—"
+                 value="${hasEnteredMark(si.mark) ? escapeHTML(si.mark) : ''}" aria-label="${escapeHTML(si.name)} mark" />
+          <span class="comp-mark-unit">%</span>
+        </div>
+        ${pill}
+      </div>`;
+    }).join('');
+
+    markSection.innerHTML = `
+      ${mv !== null ? `<div style="display:flex;align-items:baseline;gap:12px;margin-bottom:12px">
+        <div class="modal-mark-big" style="color:${col}">${mv.toFixed(1)}%</div>
+        <div style="font-weight:700;color:${col}">${escapeHTML(gradeClass(mv))}</div>
+      </div>` : ''}
+      <div class="ev-sub-list">${subInputs}</div>
+      <div class="ev-mark-editor" style="margin-top:12px">
+        <button type="button" class="btn btn-primary btn-sm" id="evSaveSubMarksBtn">Save scores</button>
+        ${sc.hasMark ? '<button type="button" class="btn btn-ghost btn-sm" id="evClearSubMarksBtn">Clear all</button>' : ''}
+      </div>
+    `;
+  } else {
+    const rawMark = yr.marks?.[compId];
+    markSection.innerHTML = `
+      ${mv !== null ? `<div style="display:flex;align-items:baseline;gap:12px;margin-bottom:12px">
+        <div class="modal-mark-big" style="color:${col}">${mv.toFixed(1)}%</div>
+        <div style="font-weight:700;color:${col}">${escapeHTML(gradeClass(mv))}</div>
+      </div>` : ''}
+      <div class="ev-mark-editor">
+        <label for="ev-quick-mark" class="sr-only">Mark percentage</label>
+        <input type="number" inputmode="decimal" id="ev-quick-mark" class="form-inp form-inp-mono form-inp-narrow" min="0" max="100" step="0.1" placeholder="Enter mark %" value="${sc.hasMark ? escapeHTML(rawMark) : ''}" />
+        <button type="button" class="btn btn-primary btn-sm" id="evSaveMarkBtn">Save mark</button>
+        ${sc.hasMark ? '<button type="button" class="btn btn-ghost btn-sm" id="evClearMarkBtn">Clear</button>' : ''}
+      </div>
+    `;
+  }
 
   openOverlay('examViewOverlay');
 }
@@ -458,11 +517,12 @@ function importExamFileForYear(yid, file) {
   if (!yr || !file) return;
 
   const reader = new FileReader();
-  reader.onload = (e) => {
+  reader.onload = async (e) => {
     const text = String(e.target?.result || '');
     const examByCode = new Map();
 
     if (text.includes('BEGIN:VCALENDAR')) {
+      const { parseIcal } = await import('./timetable.js');
       const events = parseIcal(text);
       events.forEach((ev) => {
         if (!ev.start || !ev.summary) return;
@@ -587,6 +647,39 @@ export function initAssessmentsView({ onMutate, onOpenCompEdit }) {
       _onMutate?.(yr.id);
       closeOverlay('examViewOverlay');
       showToast('Mark cleared.');
+      return;
+    }
+    if (e.target.closest('#evSaveSubMarksBtn') && _examViewContext) {
+      const yr = getYear(_examViewContext.yid);
+      const mod = yr?.modules.find((m) => m.id === _examViewContext.modId);
+      const comp = mod?.components.find((c) => c.id === _examViewContext.compId);
+      if (!yr || !comp || !Array.isArray(comp.subItems)) return;
+      document.querySelectorAll('#ev-mark .ev-sub-inp').forEach((inp) => {
+        const si = comp.subItems.find((s) => s.id === inp.dataset.evSiid);
+        if (!si) return;
+        const val = inp.value.trim();
+        if (val === '') si.mark = '';
+        else {
+          const n = parseFloat(val);
+          if (Number.isFinite(n)) si.mark = Math.min(100, Math.max(0, n));
+        }
+      });
+      persist();
+      _onMutate?.(yr.id);
+      closeOverlay('examViewOverlay');
+      showToast('Scores updated.');
+      return;
+    }
+    if (e.target.closest('#evClearSubMarksBtn') && _examViewContext) {
+      const yr = getYear(_examViewContext.yid);
+      const mod = yr?.modules.find((m) => m.id === _examViewContext.modId);
+      const comp = mod?.components.find((c) => c.id === _examViewContext.compId);
+      if (!yr || !comp || !Array.isArray(comp.subItems)) return;
+      comp.subItems.forEach((si) => { si.mark = ''; });
+      persist();
+      _onMutate?.(yr.id);
+      closeOverlay('examViewOverlay');
+      showToast('Scores cleared.');
     }
   });
 

@@ -12,8 +12,8 @@ import {
   snoozeBackupBanner,
 } from './state.js';
 import {
+  getComponentScore,
   gradeClass,
-  hasEnteredMark,
   modTotal,
   overallDegreeMark,
   totalCats,
@@ -22,7 +22,7 @@ import {
 import { downloadFile, escapeHTML, fmtDate } from './utils.js';
 import { alertDialog, closeOverlay, confirmDialog, openOverlay } from './ui/modal.js';
 import { showToast } from './ui/toast.js';
-import { applyAppearanceFromSettings } from './settings.js';
+import { applyAppearanceFromSettings } from './theme.js';
 
 let _pendingRestoreData = null;
 let _onDataChanged = null;
@@ -34,10 +34,16 @@ function countWorkspaceStats(data) {
     (s, y) => s + (y.modules || []).reduce((ms, m) => ms + (m.components?.length || 0), 0),
     0
   );
-  const totalMarks = years.reduce(
-    (s, y) => s + Object.values(y.marks || {}).filter((v) => hasEnteredMark(v)).length,
-    0
-  );
+  const totalMarks = years.reduce((s, y) => {
+    const mods = Array.isArray(y.modules) ? y.modules : [];
+    return (
+      s +
+      mods.reduce(
+        (ms, m) => ms + (m.components || []).filter((c) => getComponentScore(c, y.marks).hasMark).length,
+        0
+      )
+    );
+  }, 0);
   const totalTopics = years.reduce((s, y) => {
     if (!y.checklist) return s;
     return s + Object.values(y.checklist).reduce((cs, cl) => cs + (cl?.topics?.length || 0), 0);
@@ -111,8 +117,12 @@ export function exportDataCSV() {
         rows.push([yr.label, yr.acyr || '', mod.code || '', mod.name, mod.cats, '—', '—', '—', '', '']);
       } else {
         mod.components.forEach((c) => {
-          const mark = hasEnteredMark(yr.marks?.[c.id]) ? yr.marks[c.id] : '';
-          rows.push([yr.label, yr.acyr || '', mod.code || '', mod.name, mod.cats, c.name, c.category || '', c.weight, mark, c.date || '']);
+          const sc = getComponentScore(c, yr.marks);
+          const mark = sc.hasMark && sc.effectiveMark !== null ? sc.effectiveMark.toFixed(1) : '';
+          const ruleSuffix = sc.subSummary && sc.subSummary.bestOf < sc.subSummary.totalCount
+            ? ` (Best ${sc.subSummary.bestOf}/${sc.subSummary.totalCount})`
+            : '';
+          rows.push([yr.label, yr.acyr || '', mod.code || '', mod.name, mod.cats, `${c.name}${ruleSuffix}`, c.category || '', c.weight, mark, c.date || '']);
         });
       }
     });
@@ -234,8 +244,11 @@ export function printTranscript() {
     const rows = yr.modules.map((m) => {
       const t = modTotal(m, yr.marks);
       const compSummary = m.components.map((c) => {
-        const mv = yr.marks?.[c.id];
-        return `${c.name} (${c.weight}%${hasEnteredMark(mv) ? `: ${parseFloat(mv).toFixed(1)}%` : ''})`;
+        const sc = getComponentScore(c, yr.marks);
+        const subNote = sc.subSummary && sc.subSummary.bestOf < sc.subSummary.totalCount
+          ? `, best ${sc.subSummary.bestOf}/${sc.subSummary.totalCount}`
+          : '';
+        return `${c.name} (${c.weight}%${subNote}${sc.hasMark && sc.effectiveMark !== null ? `: ${sc.effectiveMark.toFixed(1)}%` : ''})`;
       }).join('; ');
       return `<tr>
         <td class="mono">${escapeHTML(m.code)}</td>
@@ -286,14 +299,4 @@ export function initDataPrivacy({ onDataChanged }) {
   document.getElementById('importJsonBtn')?.addEventListener('click', promptImportJSON);
   document.getElementById('confirmRestoreBtn')?.addEventListener('click', confirmRestore);
   document.getElementById('hardResetBtn')?.addEventListener('click', handleHardReset);
-
-  document.getElementById('backupBannerDownloadBtn')?.addEventListener('click', exportDataJSON);
-  document.getElementById('backupBannerLaterBtn')?.addEventListener('click', () => {
-    snoozeBackupBanner(7);
-    hideBackupBanner();
-  });
-  document.getElementById('backupBannerDismissBtn')?.addEventListener('click', () => {
-    dismissBackupBanner();
-    hideBackupBanner();
-  });
 }

@@ -23,6 +23,15 @@ const EXACT_FAKE_COMPONENTS = new Set([
   "mathematics", "warwick mathematics institute",
 ]);
 
+// Verified student-reported overrides for modules with multiple assessment streams
+const COMPONENT_OVERRIDES = {
+  "MA124-10": [
+    { name: "Quizzes", weight: 10 },
+    { name: "Individual Assignment", weight: 40 },
+    { name: "Group Project", weight: 50 },
+  ],
+};
+
 function parseCreditsFromCode(code) {
   const m = String(code || "").trim().match(/-(\d+(?:\.\d+)?)$/);
   if (!m) return null;
@@ -114,7 +123,9 @@ try {
     if (resolvedCats !== Number(mod.credits)) fixedCreditsCount++;
 
     const rawComps = mod.assessment?.components || [];
-    const cleanedComps = cleanComponents(rawComps);
+    const cleanedComps = COMPONENT_OVERRIDES[code]
+      ? COMPONENT_OVERRIDES[code].map((c) => ({ ...c }))
+      : cleanComponents(rawComps);
     if (rawComps.length > 0 && cleanedComps.length === 0) clearedBrokenWeights++;
 
     const compact = {

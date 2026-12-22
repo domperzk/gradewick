@@ -3,6 +3,7 @@ import {
   DEFAULT_SUBTAB,
   DEFAULT_TAB_NAMES,
   activeYear,
+  dismissBackupBanner,
   getSubtab,
   getYear,
   hasSeenOnboarding,
@@ -10,78 +11,159 @@ import {
   persist,
   setStorageErrorHandler,
   setSubtab,
+  shouldShowBackupBanner,
+  snoozeBackupBanner,
 } from './state.js';
 import { currentAcademicStartYear, escapeHTML, formatAcademicYear, makeId } from './utils.js';
 import { icon } from './icons.js';
+import { applyAppearanceFromSettings } from './theme.js';
 import { initToast, showToast } from './ui/toast.js';
-import { closeOverlay, confirmDialog, initModalSystem, openOverlay } from './ui/modal.js';
-import { initCommandPalette } from './ui/command-palette.js';
-import { applyAppearanceFromSettings, initSettings, openEditSettings } from './settings.js';
-import {
-  exportDataJSON,
-  initDataPrivacy,
-  openDataPrivacy,
-  printTranscript,
-  refreshBackupBanner,
-} from './data-privacy.js';
-import { initSupportAndHelp, openHelp, openSupport } from './support-help.js';
-import { initOnboarding, showCourseOnboarding } from './onboarding.js';
+import { closeOverlay, confirmDialog, initModalSystem, isAnyOverlayOpen, openOverlay } from './ui/modal.js';
 import { buildDashboard } from './views/dashboard.js';
-import { buildOverview } from './views/overview.js';
-import {
-  buildModules,
-  clearYearModules,
-  clearYearScores,
-  initModulesView,
-  normaliseModuleWeights,
-  openCompEdit,
-  openModEdit,
-} from './views/modules.js';
-import {
-  buildAssessments,
-  exportAssessmentsIcs,
-  initAssessmentsView,
-  openExamImport,
-  openExamView,
-  setAssessmentFilter,
-} from './views/assessments.js';
-import {
-  buildClassTimetable,
-  initTimetableView,
-  ttClear,
-  ttGoToDay,
-  ttGoToday,
-  ttNavigate,
-  ttOpenEvent,
-  ttOpenImport,
-  ttSetListPeriod,
-  ttSetView,
-  ttToggleWeekends,
-} from './views/timetable.js';
-import {
-  buildChecklist,
-  clDeleteSubtopic,
-  clDeleteTopic,
-  clMoveTopic,
-  clQuickAddSubtopic,
-  clQuickAddTopic,
-  clResetAll,
-  clResetMod,
-  clSetStatus,
-  initChecklistView,
-  openTopicEdit,
-} from './views/checklist.js';
-import {
-  applySolveModule,
-  applySolveYear,
-  buildSimulator,
-  fillModuleSimulation,
-  liveUpdateSimComponent,
-  resetSimAll,
-  resetSimModule,
-} from './views/simulator.js';
 
 let _yeEditId = null;
+
+// ── Lazy Module Loaders (Code-Split Chunks) ─────────────────────────────────
+const _mods = {};
+const _promises = {};
+
+function lazyLoad(key, importer, initFn) {
+  if (_mods[key]) return Promise.resolve(_mods[key]);
+  if (!_promises[key]) {
+    _promises[key] = importer()
+      .then((mod) => {
+        _mods[key] = mod;
+        if (typeof initFn === 'function') initFn(mod);
+        return mod;
+      })
+      .catch((err) => {
+        delete _promises[key];
+        throw err;
+      });
+  }
+  return _promises[key];
+}
+
+const loadOverview = () => lazyLoad('overview', () => import('./views/overview.js'));
+
+const loadModulesView = () =>
+  lazyLoad('modules', () => import('./views/modules.js'), (m) => {
+    m.initModulesView({
+      onMutate: (yid, opts) => refreshYearAndOverview(yid, opts),
+      onOpenDataPrivacy: () => openDataPrivacyModal(),
+    });
+  });
+
+const loadAssessmentsView = () =>
+  lazyLoad('assessments', () => import('./views/assessments.js'), (m) => {
+    m.initAssessmentsView({
+      onMutate: (yid, opts) => refreshYearAndOverview(yid, opts),
+      onOpenCompEdit: async (yid, mid, cid) => {
+        const mods = await loadModulesView();
+        mods.openCompEdit(yid, mid, cid);
+      },
+    });
+  });
+
+const loadTimetableView = () =>
+  lazyLoad('timetables', () => import('./views/timetable.js'), (m) => {
+    m.initTimetableView({
+      onMutate: (yid) => {
+        renderSubpane(yid, 'timetables');
+        syncBackupBanner();
+      },
+      onNavigateToModule: (yid, mid, tab) => openModuleInYear(yid, mid, tab),
+    });
+  });
+
+const loadChecklistView = () =>
+  lazyLoad('checklist', () => import('./views/checklist.js'), (m) => {
+    m.initChecklistView({
+      onMutate: (yid, opts) => refreshYearAndOverview(yid, opts),
+    });
+  });
+
+const loadSimulatorView = () => lazyLoad('target', () => import('./views/simulator.js'));
+
+const loadSettings = () =>
+  lazyLoad('settings', () => import('./settings.js'), (m) => {
+    m.initSettings({
+      onSaved: () => renderAll(),
+      onOpenDataPrivacy: () => openDataPrivacyModal(),
+    });
+  });
+
+const loadDataPrivacy = () =>
+  lazyLoad('dataPrivacy', () => import('./data-privacy.js'), (m) => {
+    m.initDataPrivacy({ onDataChanged: () => renderAll() });
+  });
+
+const loadSupportHelp = () =>
+  lazyLoad('supportHelp', () => import('./support-help.js'), (m) => {
+    m.initSupportAndHelp();
+  });
+
+const loadOnboarding = () =>
+  lazyLoad('onboarding', () => import('./onboarding.js'), (m) => {
+    m.initOnboarding({
+      onComplete: () => {
+        applyAppearanceFromSettings(APP.settings);
+        renderAll();
+      },
+    });
+  });
+
+const loadCommandPalette = () =>
+  lazyLoad('cmdPalette', () => import('./ui/command-palette.js'), (m) => {
+    m.initCommandPalette({
+      switchOverview,
+      switchYear,
+      switchSubtab,
+      openModuleInYear,
+      openAddModule: async (yid) => {
+        const mods = await loadModulesView();
+        mods.openModEdit(yid, null);
+      },
+      openOnboarding: async () => {
+        const ob = await loadOnboarding();
+        ob.showCourseOnboarding(false);
+      },
+      toggleDarkMode: () => {
+        APP.settings.darkMode = !APP.settings.darkMode;
+        persist({ recordEdit: false });
+        applyAppearanceFromSettings(APP.settings);
+        showToast(APP.settings.darkMode ? 'Dark mode enabled.' : 'Light mode enabled.');
+      },
+      printTranscript: async () => {
+        const dp = await loadDataPrivacy();
+        dp.printTranscript();
+      },
+      exportBackup: async () => {
+        const dp = await loadDataPrivacy();
+        dp.exportDataJSON();
+      },
+      openSettings: async () => {
+        const s = await loadSettings();
+        s.openEditSettings();
+      },
+      openDataPrivacy: () => openDataPrivacyModal(),
+      openHelp: async () => {
+        const sh = await loadSupportHelp();
+        sh.openHelp();
+      },
+    });
+  });
+
+async function openDataPrivacyModal() {
+  const dp = await loadDataPrivacy();
+  dp.openDataPrivacy();
+}
+
+function syncBackupBanner() {
+  const banner = document.getElementById('backupBanner');
+  if (!banner) return;
+  banner.hidden = !shouldShowBackupBanner();
+}
 
 // ── Sidebar Mobile Drawer ───────────────────────────────────────────────────
 function setSidebarOpen(open) {
@@ -176,7 +258,6 @@ function renderSidebarNav(yid) {
   const st = yr ? getSubtab(yr.id) : DEFAULT_SUBTAB;
   const names = APP.settings.tabNames || DEFAULT_TAB_NAMES;
 
-  // Clear active state on per-year tabs while viewing All Years Overview
   nav.classList.toggle('is-dimmed', !!APP.activeOverview);
 
   const tabs = [
@@ -209,15 +290,15 @@ function renderSidebarNav(yid) {
   }).join('');
 }
 
-function captureOpenCards(pane) {
-  if (!pane) return { cardIds: [], subIds: [] };
-  const cardIds = [...pane.querySelectorAll('.card.open')].map((c) => c.id);
-  const subIds = [...pane.querySelectorAll('.cl-subtopic-list.open')].map((s) => s.id);
+function captureOpenCards(container) {
+  if (!container) return { cardIds: [], subIds: [] };
+  const cardIds = [...container.querySelectorAll('.card.open')].map((c) => c.id);
+  const subIds = [...container.querySelectorAll('.cl-subtopic-list.open, .comp-subitems-row.open')].map((s) => s.id);
   return { cardIds, subIds };
 }
 
-function restoreOpenCards(pane, { cardIds = [], subIds = [] }, extra = {}) {
-  if (!pane) return;
+function restoreOpenCards(container, { cardIds = [], subIds = [] }, extra = {}) {
+  if (!container) return;
   const allCards = new Set(cardIds);
   if (extra.keepOpenCardId) allCards.add(extra.keepOpenCardId);
   allCards.forEach((id) => {
@@ -231,45 +312,84 @@ function restoreOpenCards(pane, { cardIds = [], subIds = [] }, extra = {}) {
   if (extra.keepOpenSubId) allSubs.add(extra.keepOpenSubId);
   allSubs.forEach((id) => {
     const sub = document.getElementById(id);
-    if (sub) sub.classList.add('open');
+    if (!sub) return;
+    sub.classList.add('open');
+    const toggle = container.querySelector(`[data-target="${CSS.escape(id)}"]`);
+    if (toggle) toggle.setAttribute('aria-expanded', 'true');
   });
 }
 
-function renderOverviewPane() {
+function markAllPanesDirty() {
+  document.querySelectorAll('#pane-overview, .subpane').forEach((el) => {
+    el.dataset.dirty = '1';
+  });
+}
+
+async function renderOverviewPane() {
   const pane = document.getElementById('pane-overview');
-  if (pane) pane.innerHTML = buildOverview();
+  if (!pane) return;
+  const { buildOverview } = await loadOverview();
+  pane.innerHTML = buildOverview();
+  delete pane.dataset.dirty;
 }
 
-function renderYearPane(yid, opts = {}) {
+const SUBTAB_KEYS = ['dashboard', 'timetables', 'assessments', 'modules', 'target', 'checklist'];
+
+async function renderSubpane(yid, st, opts = {}) {
   const yr = getYear(yid);
-  const pane = document.getElementById(`pane-${yid}`);
-  if (!yr || !pane) return;
+  const sp = document.getElementById(`sp-${yid}-${st}`);
+  if (!yr || !sp) return;
 
-  const prevOpen = captureOpenCards(pane);
-  const st = getSubtab(yid);
+  const prevOpen = captureOpenCards(sp);
+  let html = '';
 
-  pane.innerHTML = `
-    <div class="subpane ${st === 'dashboard' ? 'active' : ''}" id="sp-${escapeHTML(yid)}-dashboard">${buildDashboard(yr)}</div>
-    <div class="subpane ${st === 'timetables' ? 'active' : ''}" id="sp-${escapeHTML(yid)}-timetables">${buildClassTimetable(yr)}</div>
-    <div class="subpane ${st === 'assessments' ? 'active' : ''}" id="sp-${escapeHTML(yid)}-assessments">${buildAssessments(yr)}</div>
-    <div class="subpane ${st === 'modules' ? 'active' : ''}" id="sp-${escapeHTML(yid)}-modules">${buildModules(yr)}</div>
-    <div class="subpane ${st === 'target' ? 'active' : ''}" id="sp-${escapeHTML(yid)}-target">${buildSimulator(yr)}</div>
-    <div class="subpane ${st === 'checklist' ? 'active' : ''}" id="sp-${escapeHTML(yid)}-checklist">${buildChecklist(yr)}</div>
-  `;
+  if (st === 'dashboard') {
+    html = buildDashboard(yr);
+  } else if (st === 'modules') {
+    const { buildModules } = await loadModulesView();
+    html = buildModules(yr);
+  } else if (st === 'assessments') {
+    const { buildAssessments } = await loadAssessmentsView();
+    html = buildAssessments(yr);
+  } else if (st === 'timetables') {
+    const { buildClassTimetable } = await loadTimetableView();
+    html = buildClassTimetable(yr);
+  } else if (st === 'target') {
+    const { buildSimulator } = await loadSimulatorView();
+    html = buildSimulator(yr);
+  } else if (st === 'checklist') {
+    const { buildChecklist } = await loadChecklistView();
+    html = buildChecklist(yr);
+  }
 
-  restoreOpenCards(pane, prevOpen, opts);
+  sp.innerHTML = html;
+  delete sp.dataset.dirty;
+  restoreOpenCards(sp, prevOpen, opts);
 }
 
-function renderYearPanes() {
+async function renderActiveView(opts = {}) {
+  if (APP.activeOverview) {
+    await renderOverviewPane();
+    return;
+  }
+  const yr = activeYear();
+  if (!yr) return;
+  const st = getSubtab(yr.id);
+  await renderSubpane(yr.id, st, opts);
+}
+
+function buildYearPaneShells() {
   const cont = document.getElementById('yearPanes');
   if (!cont) return;
-  cont.innerHTML = '';
+
+  const frag = document.createDocumentFragment();
 
   const ovPane = document.createElement('div');
   ovPane.className = `year-pane${APP.activeOverview ? ' active' : ''}`;
   ovPane.id = 'pane-overview';
+  ovPane.dataset.dirty = '1';
   ovPane.style.display = APP.activeOverview ? 'block' : 'none';
-  cont.appendChild(ovPane);
+  frag.appendChild(ovPane);
 
   APP.years.forEach((yr) => {
     const pane = document.createElement('div');
@@ -277,30 +397,42 @@ function renderYearPanes() {
     pane.className = `year-pane${visible ? ' active' : ''}`;
     pane.id = `pane-${yr.id}`;
     pane.style.display = visible ? 'block' : 'none';
-    cont.appendChild(pane);
-    renderYearPane(yr.id);
+
+    const activeSt = getSubtab(yr.id);
+    pane.innerHTML = SUBTAB_KEYS.map(
+      (k) => `<div class="subpane ${activeSt === k ? 'active' : ''}" id="sp-${escapeHTML(yr.id)}-${k}" data-dirty="1"></div>`
+    ).join('');
+
+    frag.appendChild(pane);
   });
 
-  renderOverviewPane();
+  cont.innerHTML = '';
+  cont.appendChild(frag);
 }
 
-function renderAll() {
+async function renderAll() {
   renderHeader();
   renderYearsNav();
-  renderYearPanes();
+  buildYearPaneShells();
   renderSidebarNav(APP.activeYear);
-  refreshBackupBanner();
+  syncBackupBanner();
+  await renderActiveView();
 }
 
-function refreshYearAndOverview(yid, opts = {}) {
-  renderYearPane(yid, opts);
-  renderOverviewPane();
+async function refreshYearAndOverview(yid, opts = {}) {
+  markAllPanesDirty();
   renderHeader();
-  refreshBackupBanner();
+  syncBackupBanner();
+  if (APP.activeOverview) {
+    await renderOverviewPane();
+  } else if (yid && yid === APP.activeYear) {
+    const st = getSubtab(yid);
+    await renderSubpane(yid, st, opts);
+  }
 }
 
 // ── Navigation Actions ──────────────────────────────────────────────────────
-function switchYear(yid) {
+async function switchYear(yid) {
   if (!getYear(yid)) return;
   APP.activeYear = yid;
   APP.activeOverview = false;
@@ -314,11 +446,16 @@ function switchYear(yid) {
   renderHeader();
   persist({ recordEdit: false });
   closeSidebar();
+
+  const st = getSubtab(yid);
+  const sp = document.getElementById(`sp-${yid}-${st}`);
+  if (sp && (sp.dataset.dirty === '1' || !sp.innerHTML)) {
+    await renderSubpane(yid, st);
+  }
 }
 
-function switchOverview() {
+async function switchOverview() {
   APP.activeOverview = true;
-  renderOverviewPane();
   document.querySelectorAll('.year-pane').forEach((p) => {
     const show = p.id === 'pane-overview';
     p.style.display = show ? 'block' : 'none';
@@ -329,9 +466,10 @@ function switchOverview() {
   renderHeader();
   persist({ recordEdit: false });
   closeSidebar();
+  await renderOverviewPane();
 }
 
-function switchSubtab(yid, st) {
+async function switchSubtab(yid, st) {
   if (!getYear(yid)) return;
   setSubtab(yid, st);
 
@@ -347,15 +485,20 @@ function switchSubtab(yid, st) {
   }
 
   document.querySelectorAll(`#pane-${CSS.escape(yid)} > .subpane`).forEach((p) => p.classList.remove('active'));
-  document.getElementById(`sp-${yid}-${st}`)?.classList.add('active');
+  const sp = document.getElementById(`sp-${yid}-${st}`);
+  sp?.classList.add('active');
   renderSidebarNav(yid);
   renderHeader();
   persist({ recordEdit: false });
   closeSidebar();
+
+  if (sp && (sp.dataset.dirty === '1' || !sp.innerHTML)) {
+    await renderSubpane(yid, st);
+  }
 }
 
-function openModuleInYear(yid, modId, tab = 'modules') {
-  switchSubtab(yid, tab);
+async function openModuleInYear(yid, modId, tab = 'modules') {
+  await switchSubtab(yid, tab);
   const cardId = tab === 'checklist' ? `clcard-${yid}-${modId}` : `modcard-${yid}-${modId}`;
   const card = document.getElementById(cardId);
   if (card) {
@@ -473,7 +616,7 @@ function startOverviewWeightEdit(yid) {
 
   slot.innerHTML = `
     <span style="display:inline-flex;align-items:center;gap:4px">
-      <input type="number" class="form-inp form-inp-mono form-inp-xs" id="ov-wt-inp-${escapeHTML(yid)}"
+      <input type="number" inputmode="decimal" class="form-inp form-inp-mono form-inp-xs" id="ov-wt-inp-${escapeHTML(yid)}"
              min="0" max="100" step="0.5" value="${yr.weighting || 0}" aria-label="Degree weight percentage for ${escapeHTML(yr.label)}" />
       <button type="button" class="btn btn-primary btn-xs" data-action="ov-save-weight" data-yid="${escapeHTML(yid)}">Save</button>
       <button type="button" class="btn btn-ghost btn-xs" data-action="ov-cancel-weight">Cancel</button>
@@ -501,8 +644,8 @@ function saveOverviewWeightEdit(yid) {
   showToast(val ? `${yr.label} set to ${val}% degree weight.` : `${yr.label} weight cleared.`);
 }
 
-// ── Mark Entry Handler (Modules & Assessments) ──────────────────────────────
-function handleMarkChange(yid, compId, el) {
+// ── Mark Entry Handlers (Modules & Assessments) ─────────────────────────────
+async function handleMarkChange(yid, compId, el) {
   const yr = getYear(yid);
   if (!yr) return;
   const raw = el.value.trim();
@@ -516,7 +659,34 @@ function handleMarkChange(yid, compId, el) {
   persist();
 
   const focusedId = document.activeElement?.id || null;
-  refreshYearAndOverview(yid);
+  await refreshYearAndOverview(yid);
+  if (focusedId) {
+    document.getElementById(focusedId)?.focus();
+  }
+}
+
+async function handleSubItemMarkChange(yid, mid, cid, siid, el) {
+  const yr = getYear(yid);
+  const mod = yr?.modules.find((m) => m.id === mid);
+  const comp = mod?.components.find((c) => c.id === cid);
+  const si = comp?.subItems?.find((s) => s.id === siid);
+  if (!yr || !si) return;
+
+  const raw = el.value.trim();
+  if (raw === '') {
+    si.mark = '';
+  } else {
+    const parsed = parseFloat(raw);
+    if (!Number.isFinite(parsed)) return;
+    si.mark = Math.min(100, Math.max(0, parsed));
+  }
+  persist();
+
+  const focusedId = document.activeElement?.id || null;
+  await refreshYearAndOverview(yid, {
+    keepOpenCardId: `modcard-${yid}-${mid}`,
+    keepOpenSubId: `subtray-${yid}-${mid}-${cid}`,
+  });
   if (focusedId) {
     document.getElementById(focusedId)?.focus();
   }
@@ -524,6 +694,31 @@ function handleMarkChange(yid, compId, el) {
 
 // ── Delegated Global Event Handlers ─────────────────────────────────────────
 function wireGlobalEvents() {
+  const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+  const hint = document.getElementById('cmdKbdHint');
+  if (hint) hint.textContent = isMac ? '⌘K' : 'Ctrl K';
+
+  const openCmdPalette = async () => {
+    closeSidebar();
+    const cp = await loadCommandPalette();
+    cp.openCommandPalette();
+  };
+
+  document.getElementById('cmdTriggerBtn')?.addEventListener('click', openCmdPalette);
+  document.getElementById('mobileCmdTriggerBtn')?.addEventListener('click', openCmdPalette);
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      const overlay = document.getElementById('cmdPaletteOverlay');
+      if (overlay?.classList.contains('open')) {
+        closeOverlay('cmdPaletteOverlay');
+      } else if (!isAnyOverlayOpen()) {
+        openCmdPalette();
+      }
+    }
+  });
+
   document.getElementById('hamburgerBtn')?.addEventListener('click', (e) => {
     e.stopPropagation();
     const isOpen = document.getElementById('sidebar')?.classList.contains('open');
@@ -535,6 +730,20 @@ function wireGlobalEvents() {
   document.getElementById('deleteYearBtn')?.addEventListener('click', deleteCurrentYear);
   document.getElementById('tabSaveBtn')?.addEventListener('click', saveTabEdit);
 
+  // Backup reminder banner controls (lazy-loads data-privacy only on Download)
+  document.getElementById('backupBannerDownloadBtn')?.addEventListener('click', async () => {
+    const dp = await loadDataPrivacy();
+    dp.exportDataJSON();
+  });
+  document.getElementById('backupBannerLaterBtn')?.addEventListener('click', () => {
+    snoozeBackupBanner(7);
+    syncBackupBanner();
+  });
+  document.getElementById('backupBannerDismissBtn')?.addEventListener('click', () => {
+    dismissBackupBanner();
+    syncBackupBanner();
+  });
+
   // Global delegated click handler
   document.addEventListener('click', async (e) => {
     const el = e.target.closest('[data-action]');
@@ -544,38 +753,38 @@ function wireGlobalEvents() {
     switch (action) {
       case 'open-onboarding':
         closeSidebar();
-        showCourseOnboarding(false);
+        (await loadOnboarding()).showCourseOnboarding(false);
         break;
       case 'open-data-privacy':
         closeSidebar();
-        openDataPrivacy();
+        await openDataPrivacyModal();
         break;
       case 'open-support':
         closeSidebar();
-        openSupport();
+        (await loadSupportHelp()).openSupport();
         break;
       case 'open-help':
         closeSidebar();
-        openHelp();
+        (await loadSupportHelp()).openHelp();
         break;
       case 'open-settings':
         closeSidebar();
-        openEditSettings();
+        (await loadSettings()).openEditSettings();
         break;
       case 'print-transcript':
-        printTranscript();
+        (await loadDataPrivacy()).printTranscript();
         break;
       case 'switch-overview':
-        switchOverview();
+        await switchOverview();
         break;
       case 'switch-year':
-        switchYear(el.dataset.yid);
+        await switchYear(el.dataset.yid);
         break;
       case 'switch-subtab':
-        switchSubtab(el.dataset.yid, el.dataset.subtab);
+        await switchSubtab(el.dataset.yid, el.dataset.subtab);
         break;
       case 'goto-assessments':
-        switchSubtab(el.dataset.yid, 'assessments');
+        await switchSubtab(el.dataset.yid, 'assessments');
         break;
       case 'open-year-edit':
         openYearEdit(el.dataset.yid || null);
@@ -597,34 +806,42 @@ function wireGlobalEvents() {
         break;
       }
       case 'open-add-module':
-        openModEdit(el.dataset.yid, null);
+        (await loadModulesView()).openModEdit(el.dataset.yid, null);
         break;
       case 'open-mod-edit':
-        openModEdit(el.dataset.yid, el.dataset.mid);
+        (await loadModulesView()).openModEdit(el.dataset.yid, el.dataset.mid);
         break;
       case 'open-comp-edit':
-        openCompEdit(el.dataset.yid, el.dataset.mid, el.dataset.cid || null);
+        (await loadModulesView()).openCompEdit(el.dataset.yid, el.dataset.mid, el.dataset.cid || null);
         break;
+      case 'toggle-subitems': {
+        const tray = document.getElementById(el.dataset.target);
+        if (!tray) break;
+        const willOpen = !tray.classList.contains('open');
+        tray.classList.toggle('open', willOpen);
+        el.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        break;
+      }
       case 'normalise-weights':
-        normaliseModuleWeights(el.dataset.yid, el.dataset.mid);
+        (await loadModulesView()).normaliseModuleWeights(el.dataset.yid, el.dataset.mid);
         break;
       case 'clear-year-scores':
-        await clearYearScores(el.dataset.yid);
+        await (await loadModulesView()).clearYearScores(el.dataset.yid);
         break;
       case 'clear-year-modules':
-        await clearYearModules(el.dataset.yid);
+        await (await loadModulesView()).clearYearModules(el.dataset.yid);
         break;
 
       // Dashboard & Overview actions
       case 'set-dashboard-target':
         APP.settings.dashboardTargetGrade = Number(el.dataset.min);
         persist({ recordEdit: false });
-        refreshYearAndOverview(APP.activeYear);
+        await refreshYearAndOverview(APP.activeYear);
         break;
       case 'set-overview-target':
         APP.overviewTargetGrade = Number(el.dataset.min);
         persist({ recordEdit: false });
-        renderOverviewPane();
+        await renderOverviewPane();
         break;
       case 'ov-edit-weight':
         startOverviewWeightEdit(el.dataset.yid);
@@ -633,53 +850,55 @@ function wireGlobalEvents() {
         saveOverviewWeightEdit(el.dataset.yid);
         break;
       case 'ov-cancel-weight':
-        renderOverviewPane();
+        await renderOverviewPane();
         break;
 
       // Assessments actions
-      case 'assess-filter-btn':
-        setAssessmentFilter(el.dataset.yid, el.dataset.key, el.dataset.val);
-        renderYearPane(el.dataset.yid);
+      case 'assess-filter-btn': {
+        const av = await loadAssessmentsView();
+        av.setAssessmentFilter(el.dataset.yid, el.dataset.key, el.dataset.val);
+        await renderSubpane(el.dataset.yid, 'assessments');
         break;
+      }
       case 'open-exam-view':
-        openExamView(el.dataset.yid, el.dataset.cid);
+        (await loadAssessmentsView()).openExamView(el.dataset.yid, el.dataset.cid);
         break;
       case 'export-assessments-ics':
-        exportAssessmentsIcs(el.dataset.yid);
+        (await loadAssessmentsView()).exportAssessmentsIcs(el.dataset.yid);
         break;
       case 'open-exam-import':
-        openExamImport(el.dataset.yid);
+        (await loadAssessmentsView()).openExamImport(el.dataset.yid);
         break;
 
       // Class Timetable actions
       case 'tt-open-import':
-        ttOpenImport(el.dataset.yid);
+        (await loadTimetableView()).ttOpenImport(el.dataset.yid);
         break;
       case 'tt-clear':
-        await ttClear(el.dataset.yid);
+        await (await loadTimetableView()).ttClear(el.dataset.yid);
         break;
       case 'tt-set-view':
-        ttSetView(el.dataset.yid, el.dataset.view);
+        (await loadTimetableView()).ttSetView(el.dataset.yid, el.dataset.view);
         break;
       case 'tt-set-period':
-        ttSetListPeriod(el.dataset.yid, el.dataset.period);
+        (await loadTimetableView()).ttSetListPeriod(el.dataset.yid, el.dataset.period);
         break;
       case 'tt-toggle-weekends':
-        ttToggleWeekends(el.dataset.yid);
+        (await loadTimetableView()).ttToggleWeekends(el.dataset.yid);
         break;
       case 'tt-nav':
-        ttNavigate(el.dataset.yid, Number(el.dataset.delta));
+        (await loadTimetableView()).ttNavigate(el.dataset.yid, Number(el.dataset.delta));
         break;
       case 'tt-today':
-        ttGoToday(el.dataset.yid);
+        (await loadTimetableView()).ttGoToday(el.dataset.yid);
         break;
       case 'tt-goto-day':
         if (e.target.closest('[data-action="tt-open-event"]')) break;
-        ttGoToDay(el.dataset.yid, el.dataset.iso);
+        (await loadTimetableView()).ttGoToDay(el.dataset.yid, el.dataset.iso);
         break;
       case 'tt-open-event':
         e.stopPropagation();
-        ttOpenEvent(el.dataset.yid, el.dataset.evKey);
+        (await loadTimetableView()).ttOpenEvent(el.dataset.yid, el.dataset.evKey);
         break;
 
       // Checklist actions
@@ -705,98 +924,114 @@ function wireGlobalEvents() {
       }
       case 'cl-quick-topic-btn': {
         const inp = el.parentElement?.querySelector('input[data-action="cl-quick-topic"]');
-        if (inp) clQuickAddTopic(el.dataset.yid, el.dataset.mid, inp.value);
+        if (inp) (await loadChecklistView()).clQuickAddTopic(el.dataset.yid, el.dataset.mid, inp.value);
         break;
       }
       case 'cl-move-topic':
-        clMoveTopic(el.dataset.yid, el.dataset.mid, el.dataset.tid, Number(el.dataset.dir));
+        (await loadChecklistView()).clMoveTopic(el.dataset.yid, el.dataset.mid, el.dataset.tid, Number(el.dataset.dir));
         break;
       case 'cl-delete-topic':
-        clDeleteTopic(el.dataset.yid, el.dataset.mid, el.dataset.tid);
+        (await loadChecklistView()).clDeleteTopic(el.dataset.yid, el.dataset.mid, el.dataset.tid);
         break;
       case 'cl-delete-subtopic':
-        clDeleteSubtopic(el.dataset.yid, el.dataset.mid, el.dataset.tid, el.dataset.sid);
+        (await loadChecklistView()).clDeleteSubtopic(el.dataset.yid, el.dataset.mid, el.dataset.tid, el.dataset.sid);
         break;
       case 'open-topic-edit':
-        openTopicEdit(el.dataset.yid, el.dataset.mid);
+        (await loadChecklistView()).openTopicEdit(el.dataset.yid, el.dataset.mid);
         break;
       case 'cl-reset-mod':
-        await clResetMod(el.dataset.yid, el.dataset.mid);
+        await (await loadChecklistView()).clResetMod(el.dataset.yid, el.dataset.mid);
         break;
       case 'cl-reset-all':
-        await clResetAll(el.dataset.yid);
+        await (await loadChecklistView()).clResetAll(el.dataset.yid);
         break;
 
       // Simulator actions
       case 'sim-set-target':
         APP.overviewTargetGrade = Number(el.dataset.min);
         persist({ recordEdit: false });
-        renderYearPane(el.dataset.yid);
-        renderOverviewPane();
+        markAllPanesDirty();
+        await renderSubpane(el.dataset.yid, 'target');
         break;
-      case 'sim-fill-mod':
-        fillModuleSimulation(el.dataset.yid, el.dataset.mid, el.dataset.val);
-        renderYearPane(el.dataset.yid, { keepOpenCardId: `futcard-${el.dataset.yid}-${el.dataset.mid}` });
+      case 'sim-fill-mod': {
+        const sim = await loadSimulatorView();
+        sim.fillModuleSimulation(el.dataset.yid, el.dataset.mid, el.dataset.val);
+        await renderSubpane(el.dataset.yid, 'target', { keepOpenCardId: `futcard-${el.dataset.yid}-${el.dataset.mid}` });
         break;
-      case 'sim-solve-mod':
-        applySolveModule(el.dataset.yid, el.dataset.mid, el.dataset.target);
-        renderYearPane(el.dataset.yid, { keepOpenCardId: `futcard-${el.dataset.yid}-${el.dataset.mid}` });
+      }
+      case 'sim-solve-mod': {
+        const sim = await loadSimulatorView();
+        sim.applySolveModule(el.dataset.yid, el.dataset.mid, el.dataset.target);
+        await renderSubpane(el.dataset.yid, 'target', { keepOpenCardId: `futcard-${el.dataset.yid}-${el.dataset.mid}` });
         break;
-      case 'sim-solve-year':
-        applySolveYear(el.dataset.yid, el.dataset.target);
-        renderYearPane(el.dataset.yid);
+      }
+      case 'sim-solve-year': {
+        const sim = await loadSimulatorView();
+        sim.applySolveYear(el.dataset.yid, el.dataset.target);
+        await renderSubpane(el.dataset.yid, 'target');
         break;
-      case 'sim-reset-mod':
-        if (await resetSimModule(el.dataset.yid, el.dataset.mid)) {
-          renderYearPane(el.dataset.yid, { keepOpenCardId: `futcard-${el.dataset.yid}-${el.dataset.mid}` });
+      }
+      case 'sim-reset-mod': {
+        const sim = await loadSimulatorView();
+        if (await sim.resetSimModule(el.dataset.yid, el.dataset.mid)) {
+          await renderSubpane(el.dataset.yid, 'target', { keepOpenCardId: `futcard-${el.dataset.yid}-${el.dataset.mid}` });
         }
         break;
-      case 'sim-reset-all':
-        if (await resetSimAll(el.dataset.yid)) {
-          renderYearPane(el.dataset.yid);
+      }
+      case 'sim-reset-all': {
+        const sim = await loadSimulatorView();
+        if (await sim.resetSimAll(el.dataset.yid)) {
+          await renderSubpane(el.dataset.yid, 'target');
         }
         break;
+      }
       default:
         break;
     }
   });
 
   // Delegated change handler (marks, selects, checkboxes, simulator batch inputs)
-  document.addEventListener('change', (e) => {
+  document.addEventListener('change', async (e) => {
     const el = e.target;
     const action = el.dataset?.action;
     if (!action) return;
 
     if (action === 'comp-mark-input') {
-      handleMarkChange(el.dataset.yid, el.dataset.cid, el);
+      await handleMarkChange(el.dataset.yid, el.dataset.cid, el);
+    } else if (action === 'comp-subitem-mark') {
+      await handleSubItemMarkChange(el.dataset.yid, el.dataset.mid, el.dataset.cid, el.dataset.siid, el);
     } else if (action === 'toggle-dashboard-targets') {
       APP.settings.showGradeTargets = !!el.checked;
       persist({ recordEdit: false });
-      refreshYearAndOverview(APP.activeYear);
+      await refreshYearAndOverview(APP.activeYear);
     } else if (action === 'assess-filter-select') {
-      setAssessmentFilter(el.dataset.yid, el.dataset.key, el.value);
-      renderYearPane(el.dataset.yid);
+      const av = await loadAssessmentsView();
+      av.setAssessmentFilter(el.dataset.yid, el.dataset.key, el.value);
+      await renderSubpane(el.dataset.yid, 'assessments');
     } else if (action === 'cl-set-status') {
-      clSetStatus(el.dataset.yid, el.dataset.mid, el.dataset.tid, el.dataset.sid || null, el.value);
+      (await loadChecklistView()).clSetStatus(el.dataset.yid, el.dataset.mid, el.dataset.tid, el.dataset.sid || null, el.value);
     } else if (action === 'sim-mod-all') {
-      fillModuleSimulation(el.dataset.yid, el.dataset.mid, el.value);
-      renderYearPane(el.dataset.yid, { keepOpenCardId: `futcard-${el.dataset.yid}-${el.dataset.mid}` });
+      const sim = await loadSimulatorView();
+      sim.fillModuleSimulation(el.dataset.yid, el.dataset.mid, el.value);
+      await renderSubpane(el.dataset.yid, 'target', { keepOpenCardId: `futcard-${el.dataset.yid}-${el.dataset.mid}` });
     }
   });
 
   // Delegated live input handler (simulator sliders/inputs, assessment search)
-  document.addEventListener('input', (e) => {
+  document.addEventListener('input', async (e) => {
     const el = e.target;
     const action = el.dataset?.action;
     if (!action) return;
 
     if (action === 'sim-comp-slider' || action === 'sim-comp-input') {
-      liveUpdateSimComponent(el.dataset.yid, el.dataset.mid, el.dataset.cid, el.value, { sourceEl: el });
+      const sim = _mods.target || (await loadSimulatorView());
+      sim.liveUpdateSimComponent(el.dataset.yid, el.dataset.mid, el.dataset.cid, el.value, { sourceEl: el });
     } else if (action === 'assess-search') {
       const yid = el.dataset.yid;
       const selStart = el.selectionStart;
-      setAssessmentFilter(yid, 'q', el.value);
-      renderYearPane(yid);
+      const av = _mods.assessments || (await loadAssessmentsView());
+      av.setAssessmentFilter(yid, 'q', el.value);
+      await renderSubpane(yid, 'assessments');
       const nextInp = document.querySelector(`#sp-${CSS.escape(yid)}-assessments input[data-action="assess-search"]`);
       if (nextInp) {
         nextInp.focus();
@@ -806,22 +1041,22 @@ function wireGlobalEvents() {
   });
 
   // Delegated keydown handler (inline quick-add Enter, block scientific notation on mark inputs)
-  document.addEventListener('keydown', (e) => {
+  document.addEventListener('keydown', async (e) => {
     const el = e.target;
     const action = el.dataset?.action;
     if (!action) return;
 
-    if ((action === 'comp-mark-input' || action === 'sim-comp-input' || action === 'sim-mod-all') && ['e', 'E', '+', '-'].includes(e.key)) {
+    if ((action === 'comp-mark-input' || action === 'comp-subitem-mark' || action === 'sim-comp-input' || action === 'sim-mod-all') && ['e', 'E', '+', '-'].includes(e.key)) {
       e.preventDefault();
       return;
     }
 
     if (e.key === 'Enter' && action === 'cl-quick-topic') {
       e.preventDefault();
-      clQuickAddTopic(el.dataset.yid, el.dataset.mid, el.value);
+      (await loadChecklistView()).clQuickAddTopic(el.dataset.yid, el.dataset.mid, el.value);
     } else if (e.key === 'Enter' && action === 'cl-quick-sub') {
       e.preventDefault();
-      clQuickAddSubtopic(el.dataset.yid, el.dataset.mid, el.dataset.tid, el.value);
+      (await loadChecklistView()).clQuickAddSubtopic(el.dataset.yid, el.dataset.mid, el.dataset.tid, el.value);
     }
   });
 }
@@ -835,65 +1070,17 @@ function boot() {
   applyAppearanceFromSettings(APP.settings);
 
   initModalSystem(closeSidebar);
-  initSettings({
-    onSaved: renderAll,
-    onOpenDataPrivacy: openDataPrivacy,
-  });
-  initDataPrivacy({ onDataChanged: renderAll });
-  initSupportAndHelp();
-  initOnboarding({
-    onComplete: () => {
-      applyAppearanceFromSettings(APP.settings);
-      renderAll();
-    },
-  });
-  initModulesView({
-    onMutate: (yid) => refreshYearAndOverview(yid),
-    onOpenDataPrivacy: openDataPrivacy,
-  });
-  initAssessmentsView({
-    onMutate: (yid) => refreshYearAndOverview(yid),
-    onOpenCompEdit: (yid, mid, cid) => openCompEdit(yid, mid, cid),
-  });
-  initTimetableView({
-    onMutate: (yid) => {
-      renderYearPane(yid);
-      refreshBackupBanner();
-    },
-    onNavigateToModule: (yid, mid, tab) => openModuleInYear(yid, mid, tab),
-  });
-  initChecklistView({
-    onMutate: (yid, opts) => refreshYearAndOverview(yid, opts),
-  });
-
-  initCommandPalette({
-    switchOverview,
-    switchYear,
-    switchSubtab,
-    openModuleInYear,
-    openAddModule: (yid) => openModEdit(yid, null),
-    openOnboarding: () => showCourseOnboarding(false),
-    toggleDarkMode: () => {
-      APP.settings.darkMode = !APP.settings.darkMode;
-      persist({ recordEdit: false });
-      applyAppearanceFromSettings(APP.settings);
-      showToast(APP.settings.darkMode ? 'Dark mode enabled.' : 'Light mode enabled.');
-    },
-    printTranscript,
-    exportBackup: exportDataJSON,
-    openSettings: openEditSettings,
-    openDataPrivacy,
-    openHelp,
-  });
-
   wireGlobalEvents();
   renderAll();
 
-  // First-visit onboarding prompt
+  // First-visit onboarding prompt (lazy-loaded only for brand-new users)
   const hasModules = APP.years.some((y) => (y.modules?.length || 0) > 0);
   const hasCustomProfile = !!(APP.settings.name || APP.settings.dept || APP.settings.code);
   if (!hasSeenOnboarding() && !hasModules && !hasCustomProfile) {
-    setTimeout(() => showCourseOnboarding(true), 250);
+    setTimeout(async () => {
+      const ob = await loadOnboarding();
+      ob.showCourseOnboarding(true);
+    }, 250);
   }
 }
 

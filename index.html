@@ -2,19 +2,43 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gradewick — University of Warwick Grade Tracker</title>
-  <link rel="icon" type="image/png" href="favicon-32x32.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Gradewick — University of Warwick Grade Tracker &amp; Degree Calculator</title>
+  <link rel="canonical" href="https://gradewick.com/" />
+  <meta name="description" content="Free, local-first University of Warwick grade tracker, degree classification calculator, what-if exam simulator, and Tabula timetable viewer with 3,399 pre-loaded Warwick modules." />
+  <meta name="theme-color" content="#4C1D6E" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Gradewick" />
+  <meta property="og:url" content="https://gradewick.com/" />
+  <meta property="og:title" content="Gradewick — University of Warwick Grade Tracker" />
+  <meta property="og:description" content="Track Warwick module marks, Best N of M coursework rules, what-if exam scenarios, deadlines, and your Tabula timetable. 100% local, no login required." />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Gradewick — University of Warwick Grade Tracker" />
+  <meta name="twitter:description" content="Track Warwick module marks, Best N of M coursework rules, what-if exam scenarios, and your Tabula timetable. 100% local." />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" href="/favicon-32x32.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <script>
+    (function(){try{var r=localStorage.getItem('gradewick_state_v1')||localStorage.getItem('gradetracker_v7');if(!r)return;var s=JSON.parse(r).settings||{};if(s.darkMode)document.documentElement.setAttribute('data-theme','dark');if(s.compact)document.documentElement.setAttribute('data-density','compact');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="styles.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
 </head>
 <body>
 
-<button type="button" class="hamburger" id="hamburgerBtn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="sidebar">
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-</button>
+<header class="mobile-topbar no-print" aria-label="Mobile header">
+  <button type="button" class="hamburger" id="hamburgerBtn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="sidebar">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+  </button>
+  <div class="mobile-topbar-brand">Grade<span class="wordmark-accent">wick</span></div>
+  <button type="button" class="mobile-topbar-btn" id="mobileCmdTriggerBtn" aria-label="Quick jump search">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+  </button>
+</header>
 <div class="sidebar-overlay" id="sidebarOverlay" aria-hidden="true"></div>
 
 <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
@@ -48,7 +72,7 @@
     <button type="button" class="nav-btn" data-action="open-onboarding">
       <span class="nav-btn-left">
         <span class="nav-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5"/></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5"/></svg>
         </span>
         <span class="nav-lbl">Course Setup</span>
       </span>
@@ -56,7 +80,7 @@
     <button type="button" class="nav-btn" data-action="open-data-privacy">
       <span class="nav-btn-left">
         <span class="nav-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>
         </span>
         <span class="nav-lbl">Data &amp; Privacy</span>
       </span>
@@ -64,7 +88,7 @@
     <button type="button" class="nav-btn" data-action="open-support">
       <span class="nav-btn-left">
         <span class="nav-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         </span>
         <span class="nav-lbl">Feedback &amp; Support</span>
       </span>
@@ -72,7 +96,7 @@
     <button type="button" class="nav-btn" data-action="open-help">
       <span class="nav-btn-left">
         <span class="nav-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
         </span>
         <span class="nav-lbl">Help &amp; FAQ</span>
       </span>
@@ -80,7 +104,7 @@
     <button type="button" class="nav-btn" data-action="open-settings">
       <span class="nav-btn-left">
         <span class="nav-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </span>
         <span class="nav-lbl">Settings</span>
       </span>
@@ -107,7 +131,13 @@
         </div>
       </div>
     </header>
-    <div id="yearPanes"></div>
+    <div id="yearPanes">
+      <div class="pane-skeleton" aria-hidden="true">
+        <div class="skel-card skel-card-hero"></div>
+        <div class="skel-card skel-card-overview"></div>
+        <div class="skel-card skel-card-list"></div>
+      </div>
+    </div>
   </div>
 </main>
 
@@ -205,7 +235,7 @@
       <div class="form-row"><label for="ye-acyr">Academic year</label><input class="form-inp form-inp-mono" id="ye-acyr" placeholder="e.g. 2026/27" /></div>
       <div class="form-row">
         <label for="ye-weighting">Degree weighting (%)</label>
-        <input class="form-inp form-inp-mono" id="ye-weighting" type="number" min="0" max="100" step="1" placeholder="e.g. 0, 30, 70" />
+        <input class="form-inp form-inp-mono" id="ye-weighting" type="number" inputmode="decimal" min="0" max="100" step="1" placeholder="e.g. 0, 30, 70" />
         <div class="form-help">Share of your final degree classification (for example, Year 1 = 0%, Year 2 = 30%, Year 3 = 70%).</div>
       </div>
       <div class="modal-actions">
@@ -267,8 +297,12 @@
       </div>
       <div class="form-row">
         <label for="me-cats">Credits (CATS)</label>
-        <input class="form-inp form-inp-mono form-inp-narrow" id="me-cats" type="number" min="0" max="180" step="0.5" placeholder="15" />
+        <input class="form-inp form-inp-mono form-inp-narrow" id="me-cats" type="number" inputmode="decimal" min="0" max="180" step="0.5" placeholder="15" />
         <div class="form-help">Standard Warwick modules are 15 or 30 CATS.</div>
+      </div>
+      <div class="modal-report-bar" id="modReportBar" hidden>
+        <span>Outdated Warwick catalogue data?</span>
+        <a id="modReportLink" href="https://github.com/domperzk/gradewick/issues/new" target="_blank" rel="noopener noreferrer" class="mod-report-link">Report wrong weighting / CATS</a>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-primary" id="modSaveBtn">Save module</button>
@@ -307,10 +341,15 @@
         </div>
       </div>
       <div class="form-grid-3">
-        <div class="form-row"><label for="ce-weight">Weight (%)</label><input class="form-inp form-inp-mono" id="ce-weight" type="number" min="0" max="100" step="0.5" placeholder="50" /></div>
-        <div class="form-row"><label for="ce-mark">Mark (%)</label><input class="form-inp form-inp-mono" id="ce-mark" type="number" min="0" max="100" step="0.1" placeholder="Optional" /></div>
+        <div class="form-row"><label for="ce-weight">Weight (%)</label><input class="form-inp form-inp-mono" id="ce-weight" type="number" inputmode="decimal" min="0" max="100" step="0.5" placeholder="50" /></div>
+        <div class="form-row">
+          <label for="ce-mark">Mark (%)</label>
+          <input class="form-inp form-inp-mono" id="ce-mark" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="Optional" />
+          <div class="form-help" id="ce-mark-sub-note" hidden>Auto-calculated below</div>
+        </div>
         <div class="form-row"><label for="ce-date">Date</label><input class="form-inp form-inp-mono" id="ce-date" type="date" /></div>
       </div>
+      <div class="weight-sum-hint" id="ce-weightSumHint" hidden></div>
 
       <div class="comp-grading-opts">
         <label class="checkbox-inline">
@@ -325,9 +364,31 @@
           <div class="resit-cap-input-wrap" id="ce-capWrap" hidden>
             <label for="ce-capVal" class="sr-only">Cap percentage</label>
             <span class="resit-cap-lbl">Cap at</span>
-            <input class="form-inp form-inp-mono form-inp-xs" id="ce-capVal" type="number" min="0" max="100" step="1" value="40" />
+            <input class="form-inp form-inp-mono form-inp-xs" id="ce-capVal" type="number" inputmode="decimal" min="0" max="100" step="1" value="40" />
             <span class="resit-cap-lbl">%</span>
           </div>
+        </div>
+        <div class="subitems-toggle-row">
+          <label class="checkbox-inline">
+            <input type="checkbox" id="ce-useSubItems" />
+            <span>Split into sub-assignments (e.g. Best 4 of 5)</span>
+          </label>
+        </div>
+        <div class="subitems-editor" id="ce-subItemsWrap" hidden>
+          <div class="subitems-rule-bar">
+            <label class="subitems-rule-field">
+              <span>Count best</span>
+              <input class="form-inp form-inp-mono form-inp-xs" id="ce-bestOf" type="number" inputmode="numeric" min="1" max="50" step="1" placeholder="All" />
+              <span id="ce-bestOfTotal">of 0</span>
+            </label>
+            <div class="subitems-gen-row">
+              <input class="form-inp form-inp-mono form-inp-xs" id="ce-genCount" type="number" inputmode="numeric" min="1" max="30" step="1" value="5" aria-label="Number of sub-assignments" />
+              <button type="button" class="btn btn-ghost btn-xs" id="ce-genSubItemsBtn">Set count</button>
+            </div>
+          </div>
+          <div class="subitems-preview" id="ce-subItemsPreview"></div>
+          <div class="subitems-list" id="ce-subItemsList"></div>
+          <button type="button" class="btn-add-dashed btn-add-dashed-sm" id="ce-addSubItemBtn">+ Add assignment</button>
         </div>
       </div>
 
@@ -356,6 +417,10 @@
           <button type="button" class="ob-btn" data-val="">Not set</button>
         </div>
         <input type="hidden" id="ce-openBook" />
+      </div>
+      <div class="modal-report-bar" id="compReportBar" hidden>
+        <span>Catalogue weighting wrong for your stream?</span>
+        <a id="compReportLink" href="https://github.com/domperzk/gradewick/issues/new" target="_blank" rel="noopener noreferrer" class="mod-report-link">Report wrong weighting / CATS</a>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-primary" id="compSaveBtn">Save component</button>
@@ -458,7 +523,7 @@
           <button type="button" class="cp-back-btn" data-cp-step="0">← Back</button>
           <div class="cp-step-label">Step 1 of 3 · Department</div>
         </div>
-        <input class="form-inp cp-search" id="cp-dept-search" aria-label="Search departments" placeholder="Search departments…" autocomplete="off" />
+        <input class="form-inp cp-search" id="cp-dept-search" aria-label="Search departments or courses" placeholder="Search department or course (e.g. Maths, CS, MORSE, WBS)…" autocomplete="off" />
         <div class="cp-grid" id="cp-dept-grid"></div>
       </div>
 
@@ -482,7 +547,7 @@
         <div class="cp-mode-box" id="cp-mode-box" hidden></div>
         <div class="cp-list-label">Core modules to import</div>
         <div class="cp-preview-list" id="cp-preview-list"></div>
-        <div class="modal-actions">
+        <div class="modal-actions modal-actions-sticky">
           <button type="button" class="btn btn-primary" id="cpConfirmBtn">Import course</button>
           <button type="button" class="btn btn-ghost" id="cpSkipStep3Btn">Set up manually</button>
         </div>
@@ -522,8 +587,8 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         </span>
         <div>
-          <strong>100% local storage. No backend.</strong>
-          <span>Your data stays on this device in browser localStorage. No accounts, no analytics, and no proxy servers.</span>
+          <strong>100% local grade storage. No backend.</strong>
+          <span>Your grades, modules, and timetable stay on this device in browser localStorage and are never sent to any server. Basic cookieless page performance metrics (Cloudflare Web Analytics) are used to monitor speed and uptime with zero personal tracking.</span>
         </div>
       </div>
 
@@ -589,6 +654,10 @@
         <textarea class="form-inp form-textarea" id="support-desc" rows="5" placeholder="Describe what happened, what you expected, and the steps to reproduce…"></textarea>
       </div>
       <div class="support-debug-info" id="supportDebugInfo"></div>
+      <div class="modal-report-bar">
+        <span>Spotted an outdated Warwick module weighting or CATS value?</span>
+        <a id="supportReportModuleLink" href="https://github.com/domperzk/gradewick/issues/new" target="_blank" rel="noopener noreferrer" class="mod-report-link">Report wrong weighting / CATS on GitHub</a>
+      </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-primary" id="sendFeedbackBtn">Open in email client</button>
         <button type="button" class="btn btn-ghost" id="copyFeedbackBtn">Copy report</button>

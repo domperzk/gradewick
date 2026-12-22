@@ -22,13 +22,22 @@ Live site: **[https://gradewick.com](https://gradewick.com)**
 
 ## Running Locally
 
-Because Gradewick uses native ES modules and lazy-fetched JSON datasets, serve the directory with any static HTTP server:
-
 ```bash
-python3 -m http.server 8080
+npm install
+npm run dev
 ```
 
-Then open `http://localhost:8080`.
+### Production Build & Tests
+
+```bash
+npm test         # Run calculation & localStorage migration unit tests
+npm run build    # Bundle & minify hashed assets into dist/
+npm run preview  # Preview the production dist/ build locally
+```
+
+**Deployment settings (Cloudflare Pages / Netlify / GitHub Actions):**
+- **Build command:** `npm run build`
+- **Output directory:** `dist`
 
 ### Rebuilding Datasets
 

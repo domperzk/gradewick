@@ -78,6 +78,117 @@ export function effectiveComponentMark(comp, rawVal) {
   return val;
 }
 
+export function hasSubItems(comp) {
+  return !!(comp && Array.isArray(comp.subItems) && comp.subItems.length > 0);
+}
+
+/**
+ * Evaluate a component's sub-items with optional "Best N of M" rule.
+ * Counts the highest min(enteredCount, bestOf) marks and flags lower entered marks as dropped.
+ */
+export function evalSubItems(comp) {
+  if (!hasSubItems(comp)) return null;
+  const totalCount = comp.subItems.length;
+  const bestOf =
+    comp.bestOf && Number.isFinite(Number(comp.bestOf)) && Number(comp.bestOf) >= 1
+      ? Math.min(totalCount, Math.floor(Number(comp.bestOf)))
+      : totalCount;
+
+  const entered = [];
+  comp.subItems.forEach((si, idx) => {
+    if (hasEnteredMark(si?.mark)) {
+      entered.push({
+        id: si.id,
+        idx,
+        val: Math.min(100, Math.max(0, parseFloat(si.mark))),
+      });
+    }
+  });
+
+  const enteredCount = entered.length;
+  const countedIds = new Set();
+  const droppedIds = new Set();
+
+  if (enteredCount === 0) {
+    return {
+      totalCount,
+      bestOf,
+      enteredCount: 0,
+      countedCount: 0,
+      rawAvg: null,
+      effectiveAvg: null,
+      isComplete: false,
+      isPartial: false,
+      progressFrac: 0,
+      countedIds,
+      droppedIds,
+    };
+  }
+
+  const ranked = [...entered].sort((a, b) => b.val - a.val || a.idx - b.idx);
+  const take = Math.min(enteredCount, bestOf);
+  let sum = 0;
+  ranked.forEach((item, i) => {
+    if (i < take) {
+      countedIds.add(item.id);
+      sum += item.val;
+    } else {
+      droppedIds.add(item.id);
+    }
+  });
+
+  const rawAvg = sum / take;
+  const effectiveAvg = effectiveComponentMark(comp, rawAvg);
+  const isComplete = enteredCount >= bestOf;
+  const progressFrac = Math.min(1, enteredCount / bestOf);
+
+  return {
+    totalCount,
+    bestOf,
+    enteredCount,
+    countedCount: take,
+    rawAvg,
+    effectiveAvg,
+    isComplete,
+    isPartial: enteredCount > 0 && !isComplete,
+    progressFrac,
+    countedIds,
+    droppedIds,
+  };
+}
+
+/**
+ * Single source of truth for any component's mark state (direct mark or Best N of M sub-items).
+ */
+export function getComponentScore(comp, marks) {
+  if (hasSubItems(comp)) {
+    const sub = evalSubItems(comp);
+    return {
+      hasMark: sub.enteredCount > 0,
+      isComplete: sub.isComplete,
+      isPartial: sub.isPartial,
+      rawMark: sub.rawAvg,
+      effectiveMark: sub.effectiveAvg,
+      weightFraction: sub.progressFrac,
+      subSummary: sub,
+    };
+  }
+
+  const raw = marks?.[comp?.id];
+  const hasMark = hasEnteredMark(raw);
+  const rawNum = hasMark ? Math.min(100, Math.max(0, parseFloat(raw))) : null;
+  const eff = hasMark ? effectiveComponentMark(comp, raw) : null;
+  return {
+    hasMark,
+    isComplete: hasMark,
+    isPartial: false,
+    rawMark: rawNum,
+    effectiveMark: eff,
+    weightFraction: hasMark ? 1 : 0,
+    subSummary: null,
+  };
+}
+
 export function getWeightedComponents(mod) {
   return (mod?.components || []).filter((c) => !c.passFail);
 }
@@ -99,7 +210,7 @@ export function totalCats(yr) {
 
 /**
  * Confirmed module mark: only computed when component weights sum to 100%
- * and every weighted component has a mark entered.
+ * and every weighted component is complete (direct mark or >= bestOf sub-items entered).
  */
 export function modTotal(mod, marks) {
   const status = moduleWeightStatus(mod);
@@ -107,16 +218,16 @@ export function modTotal(mod, marks) {
   const weighted = getWeightedComponents(mod);
   let sum = 0;
   for (const c of weighted) {
-    const eff = effectiveComponentMark(c, marks?.[c.id]);
-    if (eff === null) return null;
-    sum += eff * (Number(c.weight) / 100);
+    const sc = getComponentScore(c, marks);
+    if (!sc.isComplete || sc.effectiveMark === null) return null;
+    sum += sc.effectiveMark * (Number(c.weight) / 100);
   }
   return sum;
 }
 
 /**
  * Partial module progress: earned weighted points, entered weight %, and
- * scaled running average on graded work so far.
+ * scaled running average on graded work so far (including partial Best N of M components).
  */
 export function modPartial(mod, marks) {
   const weighted = getWeightedComponents(mod);
@@ -124,11 +235,11 @@ export function modPartial(mod, marks) {
   let enteredWeight = 0;
   let count = 0;
   for (const c of weighted) {
-    const eff = effectiveComponentMark(c, marks?.[c.id]);
-    if (eff !== null) {
-      const w = Number(c.weight) || 0;
-      earnedPoints += eff * (w / 100);
-      enteredWeight += w;
+    const sc = getComponentScore(c, marks);
+    if (sc.hasMark && sc.effectiveMark !== null) {
+      const effWeight = (Number(c.weight) || 0) * sc.weightFraction;
+      earnedPoints += sc.effectiveMark * (effWeight / 100);
+      enteredWeight += effWeight;
       count++;
     }
   }
@@ -143,9 +254,11 @@ export function modPartial(mod, marks) {
 
 export function modEnteredWeight(mod, marks) {
   const weighted = getWeightedComponents(mod);
-  const sum = weighted
-    .filter((c) => hasEnteredMark(marks?.[c.id]))
-    .reduce((s, c) => s + (Number(c.weight) || 0), 0);
+  const sum = weighted.reduce((s, c) => {
+    const sc = getComponentScore(c, marks);
+    if (!sc.hasMark) return s;
+    return s + (Number(c.weight) || 0) * sc.weightFraction;
+  }, 0);
   return roundMark(sum) || 0;
 }
 
@@ -241,9 +354,9 @@ export function normaliseSimGrade(val, fallback = 70) {
 }
 
 export function getComponentSimState(yr, mod, comp) {
-  const locked = effectiveComponentMark(comp, yr?.marks?.[comp.id]);
-  if (locked !== null) {
-    return { value: locked, source: 'locked' };
+  const sc = getComponentScore(comp, yr?.marks);
+  if (sc.isComplete && sc.effectiveMark !== null) {
+    return { value: sc.effectiveMark, source: 'locked' };
   }
   if (yr?.futureComponentGrades && yr.futureComponentGrades[comp.id] !== undefined) {
     return { value: normaliseSimGrade(yr.futureComponentGrades[comp.id]), source: 'simulated' };
@@ -251,7 +364,10 @@ export function getComponentSimState(yr, mod, comp) {
   if (yr?.futureModuleGrades && yr.futureModuleGrades[mod.id] !== undefined) {
     return { value: normaliseSimGrade(yr.futureModuleGrades[mod.id]), source: 'simulated' };
   }
-  // Baseline: use current module running average if available, else 70%
+  // Baseline: use partial sub-item average if available, else module running average, else 70%
+  if (sc.isPartial && sc.effectiveMark !== null) {
+    return { value: roundMark(sc.effectiveMark), source: 'baseline' };
+  }
   const partial = modPartial(mod, yr?.marks);
   const baseline = partial && partial.runningAvg !== null ? roundMark(partial.runningAvg) : 70;
   return { value: baseline, source: 'baseline' };
@@ -323,10 +439,10 @@ export function solveModuleForTarget(yr, mod, targetMark) {
   let unlockedCount = 0;
 
   weighted.forEach((c) => {
-    const locked = effectiveComponentMark(c, yr.marks?.[c.id]);
+    const sc = getComponentScore(c, yr.marks);
     const w = Number(c.weight) || 0;
-    if (locked !== null) {
-      lockedPoints += locked * (w / 100);
+    if (sc.isComplete && sc.effectiveMark !== null) {
+      lockedPoints += sc.effectiveMark * (w / 100);
     } else {
       unlockedWeight += w;
       unlockedCount++;
@@ -363,9 +479,9 @@ export function solveYearForTarget(yr, targetYearMark) {
 
     weighted.forEach((c) => {
       const frac = (Number(c.weight) || 0) / 100;
-      const locked = effectiveComponentMark(c, yr.marks?.[c.id]);
-      if (locked !== null) {
-        lockedWeighted += locked * frac * cats;
+      const sc = getComponentScore(c, yr.marks);
+      if (sc.isComplete && sc.effectiveMark !== null) {
+        lockedWeighted += sc.effectiveMark * frac * cats;
       } else {
         unlockedCatsWeight += frac * cats;
       }
