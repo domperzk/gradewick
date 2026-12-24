@@ -7,21 +7,21 @@ import { showToast } from './ui/toast.js';
 const FEEDBACK_TYPE_COPY = {
   bug: {
     label: 'Bug',
-    subjectPlaceholder: 'e.g. Grade calculation mismatch for module CS118',
+    subjectPlaceholder: 'e.g. Wrong mark calculation for CS118',
     descLabel: 'Description',
-    descPlaceholder: 'Describe what happened, what you expected, and the steps to reproduce…',
+    descPlaceholder: 'What happened and what did you expect?',
   },
   suggestion: {
     label: 'Suggestion',
-    subjectPlaceholder: 'e.g. Add support for custom module tags',
+    subjectPlaceholder: 'e.g. Add custom tags for modules',
     descLabel: 'Suggestion',
-    descPlaceholder: 'Describe the workflow or feature you would find useful…',
+    descPlaceholder: 'What would you like to see added?',
   },
   question: {
     label: 'Question',
     subjectPlaceholder: 'e.g. How are CATS weighted across years?',
     descLabel: 'Question',
-    descPlaceholder: 'Include enough context so your question can be answered directly…',
+    descPlaceholder: 'What do you need help with?',
   },
 };
 
@@ -77,11 +77,11 @@ export function openSupport() {
   if (debugEl) {
     const info = buildSanitisedDebugBlock();
     debugEl.innerHTML = `
-      <div class="support-debug-label">Debug metadata (no personal profile fields included)</div>
+      <div class="support-debug-label">App info attached (no personal details)</div>
       <div class="support-debug-body">
         <div><strong>Browser:</strong> ${escapeHTML(info.userAgent)}</div>
         <div><strong>Settings:</strong> ${escapeHTML(info.settingsJson)}</div>
-        <div><strong>Workspace:</strong> ${info.years} years · ${info.modules} modules · ${info.events} timetable events</div>
+        <div><strong>Saved:</strong> ${info.years} years · ${info.modules} modules · ${info.events} timetable events</div>
       </div>
     `;
   }
@@ -106,7 +106,7 @@ function sendFeedbackEmail() {
   const encodedSubject = encodeURIComponent(`[Gradewick ${typeLabel}] ${subject}`);
   window.location.href = `mailto:kuku.dompreh@warwick.ac.uk?subject=${encodedSubject}&body=${body}`;
   closeOverlay('supportOverlay');
-  showToast('Opening email client…');
+  showToast('Opening email…');
 }
 
 async function copyFeedbackToClipboard() {
@@ -132,54 +132,54 @@ async function copyFeedbackToClipboard() {
 const FAQS = [
   {
     q: 'How does Gradewick calculate module marks?',
-    a: `<p>Each weighted assessment component contributes according to its percentage weight:</p>
-        <div class="help-formula">Module Mark = Σ (Effective Mark × Component Weight%) ÷ 100</div>
-        <p>Pass/Fail components are excluded from numeric averages. If a resit cap is enabled on a component (for example, capped at 40%), Gradewick stores your raw score while capping its numeric contribution. If a module's component weights do not total 100%, Gradewick flags the discrepancy instead of showing a misleading total.</p>`,
+    a: `<p>Each weighted assessment counts by its percentage weight:</p>
+        <div class="help-formula">Module Mark = Σ (Mark × Weight%) ÷ 100</div>
+        <p>Pass/Fail items are left out of the average. If you set a resit cap (e.g. 40%), your raw mark is saved but capped in the total. If weights don't add up to 100%, Gradewick warns you so you can fix them.</p>`,
   },
   {
-    q: 'How do "Best N of M" assignments work (e.g. best 4 of 5)?',
-    a: `<p>Many Warwick departments (especially Maths, Stats, and Computer Science) count only your best <strong>N</strong> out of <strong>M</strong> coursework sheets or quizzes. In <strong>Modules</strong>, click any component's weight or edit icon and enable <strong>Split into sub-assignments</strong>.</p>
-        <p>Set how many assignments to create and enter how many best scores count (for example, <strong>Best 4 of 5</strong>). Gradewick automatically averages the highest scores, marks lower dropped scores clearly, and updates your running average as you enter results throughout term.</p>`,
+    q: 'How does "Best N of M" work (e.g. best 4 of 5)?',
+    a: `<p>Some Warwick modules (especially in Maths, Stats and CS) only count your best <strong>N</strong> out of <strong>M</strong> sheets or quizzes. In <strong>Modules</strong>, click any component's weight or edit icon and tick <strong>Split into sub-assignments</strong>.</p>
+        <p>Set how many items there are and how many count (e.g. <strong>Best 4 of 5</strong>). Gradewick averages your top scores and marks the dropped ones automatically.</p>`,
   },
   {
-    q: 'What if a module\'s default weightings don\'t match my stream?',
-    a: `<p>Default assessment weightings come from the Warwick module catalogue, and some modules have multiple assessment streams. In <strong>Modules</strong>, tap any percentage weight (or the edit icon on any component) to adjust weightings to match your exact course handbook.</p>`,
+    q: 'What if a module\'s weightings don\'t match my course?',
+    a: `<p>Default weightings come from the Warwick module catalogue, and some modules have more than one assessment split. Tap any weight in <strong>Modules</strong> to change it.</p>`,
   },
   {
-    q: 'What is the difference between Confirmed and Provisional year averages?',
-    a: `<p>Your <strong>Confirmed average</strong> includes only modules where 100% of weighted components have marks entered, weighted by CATS:</p>
+    q: 'What is the difference between Confirmed and Provisional averages?',
+    a: `<p><strong>Confirmed</strong> only counts finished modules (100% of marks entered), weighted by CATS:</p>
         <div class="help-formula">Confirmed Year Mark = Σ (Module Mark × CATS) ÷ Σ (Completed CATS)</div>
-        <p>Your <strong>Provisional average</strong> also includes partially graded modules, weighted proportionally by how much of each module is graded so far (<code>CATS × Graded Weight%</code>), so you can track progress mid-term without waiting for summer exams.</p>`,
+        <p><strong>Provisional</strong> also includes part-graded modules (weighted by <code>CATS × Graded Weight%</code>), so you can see where you stand mid-term.</p>`,
   },
   {
-    q: 'How is my projected degree classification calculated?',
-    a: `<p>Each academic year can have a <strong>degree weighting</strong> (for example, Year 1 = 0%, Year 2 = 30%, Year 3 = 70%). Your projected average uses the ratio of graded weighted years:</p>
-        <div class="help-formula">Projected Degree Mark = Σ (Year Mark × Year Weight%) ÷ Σ (Weight% of graded years)</div>
-        <p>Gradewick also highlights Warwick borderline zones (within 2.0 marks of the next classification boundary, such as 68.0–69.9% for a First). You can customise classification thresholds in <strong>Settings</strong>.</p>`,
+    q: 'How is my degree classification worked out?',
+    a: `<p>Give each year its degree weight (e.g. Year 1 = 0%, Year 2 = 30%, Year 3 = 70%):</p>
+        <div class="help-formula">Degree Mark = Σ (Year Mark × Year Weight%) ÷ Σ (Weight% of graded years)</div>
+        <p>Gradewick flags Warwick borderline zones (within 2.0 marks of the next class, e.g. 68.0–69.9% for a First). You can change boundaries in <strong>Settings</strong>.</p>`,
   },
   {
-    q: 'How do I import Warwick exam dates and personalised timetables?',
-    a: `<p>Open <strong>Assessments → Import exam dates</strong> to auto-fill exam dates, times, durations, reading times, venues, and seat numbers. You can:</p>
-        <p>1) Use one-click <strong>Official Warwick Timetable</strong> auto-fill once a period's full timetable is bundled, 2) upload an official or personalised <code>.xlsx</code>, <code>.csv</code>, or <code>.ics</code> file directly in your browser, or 3) paste rows copied from your personalised Warwick exam timetable. Click <strong>2026/27 Exam dates</strong> in Assessments anytime to view official publication dates.</p>`,
+    q: 'How do Warwick exam dates work?',
+    a: `<p>When Warwick publishes a central exam timetable, Gradewick fills in dates, start times and rooms for your matching modules automatically.</p>
+        <p>Open <strong>Assessments → Add exam dates</strong> to refresh them, upload a spreadsheet or calendar file, or paste rows from your personalised timetable PDF to add your exact room and seat number.</p>`,
   },
   {
-    q: 'How do I import my Warwick Class Timetable from Tabula?',
-    a: `<p>Go to <strong>tabula.warwick.ac.uk → My Student Profile → Timetable → Export as iCal</strong>. Open that link while signed in to download your <code>.ics</code> file, then drop it into <strong>Timetable → Import .ics timetable</strong>.</p>
-        <p>Everything is parsed directly in your browser. Gradewick never sends your Tabula URL or calendar file through any third-party proxy.</p>`,
+    q: 'How do I add my Tabula timetable?',
+    a: `<p>Go to <strong>tabula.warwick.ac.uk → My Student Profile → Timetable → Export as iCal</strong>. Open that link while signed in to download your calendar file, then drop it into <strong>Timetable → Upload timetable</strong>.</p>
+        <p>The file stays on your device and is never sent anywhere.</p>`,
   },
   {
-    q: 'How do I add modules and custom assessment categories?',
-    a: `<p>In any year's <strong>Modules</strong> tab, click <strong>Add module</strong> to search across 3,399 Warwick modules by code, title, or department with CATS and assessment breakdowns pre-filled.</p>
-        <p>When adding or editing an assessment component, choose <strong>Other</strong> in the category picker to define any custom category (such as Lab Report, Presentation, or Viva).</p>`,
+    q: 'How do I add modules or custom categories?',
+    a: `<p>In <strong>Modules</strong>, click <strong>Add module</strong> to search 3,399 Warwick modules by code, title or department with CATS and weightings ready to go.</p>
+        <p>When editing a component, pick <strong>Other</strong> to type your own category (like Lab Report, Presentation or Viva).</p>`,
   },
   {
-    q: 'Where is my data stored? How do backups and analytics work?',
-    a: `<p>All personal data — including academic years, grades, checklists, settings, and class timetables — is stored locally in your browser's <code>localStorage</code> and never leaves your device.</p>
-        <p>Gradewick uses cookieless, privacy-first Cloudflare Web Analytics solely to measure aggregate page load speed and uptime (no cookies, no user IDs, no grade data). Use <strong>Data &amp; Privacy</strong> in the sidebar to download a CSV spreadsheet or full JSON backup anytime.</p>`,
+    q: 'Where are my marks saved?',
+    a: `<p>Everything (years, marks, timetables, checklists and settings) stays saved on this device in your browser. Nothing is sent to a server.</p>
+        <p>We use anonymous site stats (no cookies or personal tracking) just to check site speed and uptime. Use <strong>Data &amp; Privacy</strong> in the sidebar to download a spreadsheet or save a backup file anytime.</p>`,
   },
   {
     q: 'Are there keyboard shortcuts?',
-    a: `<p>Press <code>Cmd + K</code> (macOS) or <code>Ctrl + K</code> (Windows/Linux) anywhere to open the Quick Jump palette and switch years, open views, jump directly to a module, or run actions. Press <code>Esc</code> to close any modal.</p>`,
+    a: `<p>Press <code>Cmd + K</code> (Mac) or <code>Ctrl + K</code> (Windows/Linux) to jump to any year, tab or module. Press <code>Esc</code> to close any popup.</p>`,
   },
 ];
 
@@ -187,7 +187,7 @@ export function openHelp() {
   const el = document.getElementById('helpModalBody');
   if (el) {
     el.innerHTML = `
-      <p class="modal-hint-text">Select a question to expand the answer. If you spot a calculation issue or need help, use <strong>Feedback &amp; Support</strong> in the sidebar.</p>
+      <p class="modal-hint-text">Click a question to expand it. Spotted a bug? Use <strong>Feedback &amp; Support</strong> in the sidebar.</p>
       <div class="help-accordion" id="helpAccordion">
         ${FAQS.map((faq, i) => `
           <div class="help-item" data-help-idx="${i}">

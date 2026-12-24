@@ -14,7 +14,8 @@ import {
   totalCats,
 } from '../calculations.js';
 import { getCachedModule, isModulesLoaded, loadExamTimetable, lookupModule, searchModules } from '../data.js';
-import { applyExamsToYear, getAutoSyncTargetYears } from '../exam-parser.js';
+import { applyExamsToYear, getAutoSyncTargetYears, inspectYearOfficialExams } from '../exam-parser.js';
+import { undismissExamNotice } from '../exam-periods.js';
 import {
   CATEGORIES,
   buildModuleReportUrl,
@@ -61,7 +62,7 @@ export function buildModules(yr) {
       <div class="empty-state-card">
         <div class="empty-state-icon">${icon('book', 22)}</div>
         <div class="empty-state-title">No modules in ${escapeHTML(yr.label)}</div>
-        <div class="empty-state-sub">Search across 3,399 Warwick modules to pre-fill CATS and assessment breakdowns, or add a custom module.</div>
+        <div class="empty-state-sub">Search 3,399 Warwick modules to load CATS and weightings, or add your own.</div>
         <button type="button" class="btn btn-primary" data-action="open-add-module" data-yid="${escapeHTML(yr.id)}">${icon('plus', 14)} Add module</button>
       </div>`;
   }
@@ -92,10 +93,10 @@ export function buildModules(yr) {
     const splitText = mod.split || dictEntry?.split || '';
     const isMultipleSplit = splitText.toLowerCase() === 'multiple';
     const splitBadge = splitText
-      ? `<span class="mod-split-badge" title="${isMultipleSplit ? 'Warwick lists multiple assessment patterns for this module — tap any weight to adjust' : escapeHTML(splitText)}">${escapeHTML(splitText)}</span>`
+      ? `<span class="mod-split-badge" title="${isMultipleSplit ? 'Warwick lists more than one assessment split for this module. Tap any weight to change it.' : escapeHTML(splitText)}">${escapeHTML(splitText)}</span>`
       : '';
     const multiSplitHint = isMultipleSplit
-      ? `<div class="mod-multi-hint">${icon('sliders', 13)} <span>Warwick lists multiple assessment streams for this module. Tap any weight below (or the edit icon) to adjust to your stream.</span></div>`
+      ? `<div class="mod-multi-hint">${icon('sliders', 13)} <span>Warwick lists more than one assessment split for this module. Tap any weight below to match yours.</span></div>`
       : '';
 
     const progress = ws.totalWeight > 0
@@ -106,9 +107,9 @@ export function buildModules(yr) {
       ? `<div class="mod-weight-warn" role="alert">
           <div class="mod-weight-warn-left">
             ${icon('alert', 14)}
-            <span>Component weights total ${ws.totalWeight}% — must equal 100% to confirm module mark.</span>
+            <span>Weights add up to ${ws.totalWeight}%. They need to total 100% for a confirmed mark.</span>
           </div>
-          <button type="button" class="btn btn-ghost btn-xs" data-action="normalise-weights" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(mod.id)}">Normalise to 100%</button>
+          <button type="button" class="btn btn-ghost btn-xs" data-action="normalise-weights" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(mod.id)}">Adjust to 100%</button>
         </div>`
       : '';
 
@@ -292,12 +293,12 @@ export function buildModules(yr) {
 
   const resetZone = `
     <div class="reset-zone">
-      <div class="reset-zone-title">${icon('sliders', 15)} Year Reset Options — ${escapeHTML(yr.label)}</div>
-      <div class="reset-zone-sub">Manage marks and modules for this year. For global backups or a full wipe, open <button type="button" class="cp-back-btn" data-action="open-data-privacy">Data &amp; Privacy</button>.</div>
+      <div class="reset-zone-title">${icon('sliders', 15)} Reset options (${escapeHTML(yr.label)})</div>
+      <div class="reset-zone-sub">Clear marks or modules for this year. For full backups or a full wipe, open <button type="button" class="cp-back-btn" data-action="open-data-privacy">Data &amp; Privacy</button>.</div>
       <div class="reset-group">
         <div>
-          <div class="reset-group-label">Clear entered marks</div>
-          <div class="reset-group-desc">Remove all marks in ${escapeHTML(yr.label)} while keeping your modules and assessments.</div>
+          <div class="reset-group-label">Clear marks</div>
+          <div class="reset-group-desc">Clear all marks in ${escapeHTML(yr.label)}, keeping your modules and assessments.</div>
         </div>
         <div class="reset-btns">
           <button type="button" class="btn btn-ghost btn-sm" data-action="clear-year-scores" data-yid="${escapeHTML(yr.id)}">Clear marks</button>
@@ -306,7 +307,7 @@ export function buildModules(yr) {
       <div class="reset-group">
         <div>
           <div class="reset-group-label is-danger">Remove all modules</div>
-          <div class="reset-group-desc">Delete all modules, marks, and checklist items in ${escapeHTML(yr.label)}.</div>
+          <div class="reset-group-desc">Delete all modules, marks and checklist items in ${escapeHTML(yr.label)}.</div>
         </div>
         <div class="reset-btns">
           <button type="button" class="btn btn-danger btn-sm" data-action="clear-year-modules" data-yid="${escapeHTML(yr.id)}">Remove all modules</button>
@@ -374,7 +375,7 @@ function renderCataloguePreview(entry) {
   previewEl.innerHTML = `
     <div class="catalogue-preview-title">${escapeHTML(entry.code)} · ${escapeHTML(entry.name)} (${entry.cats} CATS)</div>
     <div class="muted-note">${escapeHTML([entry.dept, entry.split].filter(Boolean).join(' · '))}</div>
-    <div class="catalogue-preview-comps">${compPills || '<span class="muted-note">No component breakdown in catalogue — add assessments manually after saving.</span>'}</div>
+    <div class="catalogue-preview-comps">${compPills || '<span class="muted-note">No breakdown in the catalogue. Add assessments manually after saving.</span>'}</div>
   `;
 }
 
@@ -392,12 +393,17 @@ async function saveModEdit() {
   const yr = getYear(_meYid);
   if (!yr) return;
 
+  let targetMod = null;
+  let codeChanged = false;
+
   if (_meModId) {
     const mod = yr.modules.find((m) => m.id === _meModId);
     if (mod) {
+      codeChanged = mod.code !== code;
       mod.code = code;
       mod.name = name;
       mod.cats = safeCats;
+      targetMod = mod;
     }
   } else {
     let dictEntry = _selectedCatalogueMod && _selectedCatalogueMod.code === code
@@ -438,45 +444,45 @@ async function saveModEdit() {
     yr.modules.push(newMod);
     if (!yr.checklist) yr.checklist = {};
     yr.checklist[nid] = { topics: [] };
+    targetMod = newMod;
+  }
 
-    // Auto-fill official bundled exam date for newly added modules in the current academic year
-    let autoFilledPeriod = '';
-    let autoFilledCount = 0;
+  // Check for matching official exam on new modules (or when a module code changes)
+  let examToastNote = '';
+  if (targetMod && (!_meModId || codeChanged)) {
     try {
       const examData = await loadExamTimetable();
       if (examData?.exams && Object.keys(examData.exams).length) {
-        const targets = getAutoSyncTargetYears(APP.years, yr.id, examData);
-        if (targets.some((t) => t.id === yr.id)) {
-          const singleModYear = { ...yr, modules: [newMod] };
-          const res = applyExamsToYear(singleModYear, examData.exams, {
-            mode: 'auto',
-            source: 'official',
-            period: examData.period || '',
-            periodId: examData.periodId || '',
-          });
-          if (res.changedComponents > 0) {
-            autoFilledCount = res.changedComponents;
-            autoFilledPeriod = examData.period || 'Warwick';
+        const singleModYear = { ...yr, modules: [targetMod] };
+        const info = inspectYearOfficialExams(singleModYear, examData);
+        if (info.totalMatched > 0) {
+          const periodLabel = examData.period || 'Warwick';
+          const targets = getAutoSyncTargetYears(APP.years, yr.id, examData);
+          if (examData.periodId) undismissExamNotice(examData.periodId);
+
+          if (targets.some((t) => t.id === yr.id)) {
+            const res = applyExamsToYear(singleModYear, examData.exams, {
+              mode: 'auto',
+              source: 'official',
+              period: periodLabel,
+              periodId: examData.periodId || '',
+            });
+            if (res.changedComponents > 0) {
+              examToastNote = ` Filled in ${periodLabel} exam date.`;
+            }
+          } else if (info.pendingCount > 0) {
+            examToastNote = ` Found a ${periodLabel} exam you can auto-fill.`;
           }
         }
       }
     } catch { /* ignore offline exam timetable */ }
-
-    persist();
-    closeOverlay('modEditOverlay');
-    _onMutate?.(_meYid);
-    showToast(
-      autoFilledCount > 0
-        ? `${code} added · auto-filled ${autoFilledPeriod} exam date.`
-        : `${code} added.`
-    );
-    return;
   }
 
   persist();
   closeOverlay('modEditOverlay');
   _onMutate?.(_meYid);
-  showToast('Module updated.');
+  const baseToast = _meModId ? 'Module updated.' : `${code} added.`;
+  showToast(`${baseToast}${examToastNote}`, examToastNote ? { duration: 4000 } : undefined);
 }
 
 async function deleteCurrentMod() {
@@ -553,7 +559,7 @@ export function normaliseModuleWeights(yid, mid) {
 
   persist();
   _onMutate?.(yid);
-  showToast(`Normalised ${mod.code} weights to 100%.`);
+  showToast(`Adjusted ${mod.code} weights to 100%.`);
 }
 
 // ── Component Add / Edit Modal ──────────────────────────────────────────────
@@ -1087,7 +1093,7 @@ export function initModulesView({ onMutate, onOpenDataPrivacy }) {
       resultsEl.classList.add('open');
     } catch {
       if (resultsEl) {
-        resultsEl.innerHTML = '<div class="muted-note" style="padding:10px 12px">Catalogue unavailable offline — enter module details manually below.</div>';
+        resultsEl.innerHTML = '<div class="muted-note" style="padding:10px 12px">Catalogue unavailable offline. Enter the module details below.</div>';
         resultsEl.classList.add('open');
       }
     }

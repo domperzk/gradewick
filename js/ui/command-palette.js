@@ -45,13 +45,13 @@ function buildCommands(query) {
   if (curYr) {
     add('Actions', 'Add module', curYr.label, () => _actions.openAddModule(curYr.id));
   }
-  add('Actions', 'Course Setup', 'Import Warwick degree structure', () => _actions.openOnboarding());
+  add('Actions', 'Course Setup', 'Load your Warwick course', () => _actions.openOnboarding());
   add('Actions', 'Toggle dark mode', APP.settings.darkMode ? 'Switch to light theme' : 'Switch to dark theme', () => _actions.toggleDarkMode());
   add('Actions', 'Print / Save PDF Transcript', 'Academic summary', () => _actions.printTranscript());
-  add('Actions', 'Download JSON backup', 'Local backup', () => _actions.exportBackup());
+  add('Actions', 'Save backup file', 'Download a copy to this device', () => _actions.exportBackup());
   add('Actions', 'Open Settings', 'Profile, theme, grading boundaries', () => _actions.openSettings());
-  add('Actions', 'Customise tabs', 'Show or hide sidebar tabs & optional features', () => _actions.openCustomizeTabs());
-  add('Actions', 'Open Data & Privacy', 'Storage, import, export', () => _actions.openDataPrivacy());
+  add('Actions', 'Customise tabs', 'Show or hide sidebar tabs', () => _actions.openCustomizeTabs());
+  add('Actions', 'Open Data & Privacy', 'Backups, downloads, privacy', () => _actions.openDataPrivacy());
   add('Actions', 'Open Help & FAQ', 'Documentation', () => _actions.openHelp());
 
   return list.slice(0, 24);

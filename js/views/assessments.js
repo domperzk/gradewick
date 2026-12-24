@@ -47,7 +47,7 @@ export function buildAssessments(yr) {
     return `<div class="empty-state-card">
       <div class="empty-state-icon">${icon('clipboard', 22)}</div>
       <div class="empty-state-title">No assessments yet</div>
-      <div class="empty-state-sub">Add modules and assessment components to track coursework deadlines, class tests, and exams here.</div>
+      <div class="empty-state-sub">Add modules and assessments to track deadlines and exams here.</div>
       <button type="button" class="btn btn-primary" data-action="open-add-module" data-yid="${escapeHTML(yr?.id || '')}">${icon('plus', 14)} Add module</button>
     </div>`;
   }
@@ -148,16 +148,16 @@ export function buildAssessments(yr) {
 
   const toolbarHtml = `
     <div class="section-toolbar">
-      <div class="section-toolbar-meta">Click any item to view details, or enter marks inline.</div>
+      <div class="section-toolbar-meta">Click any item for details, or type marks inline.</div>
       <div class="btn-row">
         <button type="button" class="btn btn-ghost btn-sm" data-action="open-exam-schedule" data-yid="${escapeHTML(yr.id)}">
           ${icon('calendar', 14)} 2026/27 Exam dates
         </button>
         <button type="button" class="btn btn-ghost btn-sm" data-action="open-exam-import" data-yid="${escapeHTML(yr.id)}">
-          ${icon('upload', 14)} Import exam dates
+          ${icon('upload', 14)} Add exam dates
         </button>
         <button type="button" class="btn btn-ghost btn-sm" data-action="export-assessments-ics" data-yid="${escapeHTML(yr.id)}">
-          ${icon('download', 14)} Export .ics
+          ${icon('download', 14)} Add to calendar
         </button>
       </div>
     </div>`;
@@ -447,7 +447,7 @@ export function exportAssessmentsIcs(yid) {
   });
 
   if (!dated.length) {
-    showToast('Add dates to your assessments before exporting to .ics.');
+    showToast('Add dates to your assessments first before downloading a calendar file.');
     return;
   }
 
@@ -505,7 +505,7 @@ export function exportAssessmentsIcs(yid) {
   lines.push('END:VCALENDAR');
   const slug = yr.label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   downloadFile(`gradewick-${slug}-assessments.ics`, lines.join('\r\n'), 'text/calendar;charset=utf-8');
-  showToast(`Exported ${dated.length} dated assessment${dated.length !== 1 ? 's' : ''} to .ics.`);
+  showToast(`Downloaded calendar file with ${dated.length} assessment${dated.length !== 1 ? 's' : ''}.`);
 }
 
 // ── Import Exam Timetable (.xlsx / .csv / .ics / Paste / Official Auto-Fill) ─
@@ -515,7 +515,7 @@ async function importExamFileForYear(yid, file) {
   if (!yr || !file) return;
 
   const includeResits = !!document.getElementById('examImportIncludeResits')?.checked;
-  if (statusEl) statusEl.innerHTML = '<span class="muted-note">Parsing exam timetable locally…</span>';
+  if (statusEl) statusEl.innerHTML = '<span class="muted-note">Reading exam timetable…</span>';
 
   try {
     const ext = String(file.name || '').toLowerCase().split('.').pop();
@@ -590,7 +590,7 @@ async function importExamFileForYear(yid, file) {
     showToast(`Updated ${res.matchedComponents} exam date${res.matchedComponents !== 1 ? 's' : ''}.`);
     setTimeout(() => closeOverlay('examImportOverlay'), 800);
   } catch (err) {
-    if (statusEl) statusEl.innerHTML = `<span style="color:var(--red)">Could not parse file: ${escapeHTML(err?.message || 'Unknown error')}</span>`;
+    if (statusEl) statusEl.innerHTML = `<span style="color:var(--red)">Could not read file: ${escapeHTML(err?.message || 'Unknown error')}</span>`;
   }
 }
 
@@ -613,7 +613,7 @@ async function importPastedExamsForYear(yid, rawText) {
 
   const res = applyExamsToYear(yr, parsed.exams, { mode: 'manual', source: 'imported' });
   if (res.matchedComponents === 0) {
-    if (statusEl) statusEl.innerHTML = `<span style="color:var(--am)">Parsed ${parsed.totalAdded} exam row${parsed.totalAdded !== 1 ? 's' : ''}, but none matched an Exam component in ${escapeHTML(yr.label)}.</span>`;
+    if (statusEl) statusEl.innerHTML = `<span style="color:var(--am)">Found ${parsed.totalAdded} exam row${parsed.totalAdded !== 1 ? 's' : ''}, but none matched an Exam in ${escapeHTML(yr.label)}.</span>`;
     return;
   }
 
@@ -631,8 +631,8 @@ export async function autoFillOfficialExamsForYear(yid, { fromModal = false } = 
   try {
     const data = await loadExamTimetable();
     if (!data?.exams || !Object.keys(data.exams).length) {
-      if (statusEl) statusEl.innerHTML = '<span style="color:var(--am)">No official Warwick exam timetable is currently bundled.</span>';
-      else showToast('No official Warwick exam timetable is currently bundled.');
+      if (statusEl) statusEl.innerHTML = '<span style="color:var(--am)">No official Warwick exam timetable is ready yet.</span>';
+      else showToast('No official Warwick exam timetable is ready yet.');
       return;
     }
     const { applyExamsToYear } = await import('../exam-parser.js');
@@ -649,12 +649,12 @@ export async function autoFillOfficialExamsForYear(yid, { fromModal = false } = 
     }
     persist();
     _onMutate?.(yid);
-    if (statusEl) statusEl.innerHTML = `<span style="color:var(--gn)">Auto-filled ${res.matchedComponents} exam${res.matchedComponents !== 1 ? 's' : ''} from ${escapeHTML(data.period || 'Warwick')} timetable. Verify exact room/seat on your personalised timetable.</span>`;
-    showToast(`Auto-filled ${res.matchedComponents} ${data.period || 'Warwick'} exam date${res.matchedComponents !== 1 ? 's' : ''}.`);
+    if (statusEl) statusEl.innerHTML = `<span style="color:var(--gn)">Filled in ${res.matchedComponents} ${escapeHTML(data.period || 'Warwick')} exam${res.matchedComponents !== 1 ? 's' : ''}. Check your personalised timetable for your exact room and seat.</span>`;
+    showToast(`Filled in ${res.matchedComponents} ${data.period || 'Warwick'} exam date${res.matchedComponents !== 1 ? 's' : ''}.`);
     if (fromModal) setTimeout(() => closeOverlay('examImportOverlay'), 900);
   } catch {
-    if (statusEl) statusEl.innerHTML = '<span style="color:var(--red)">Could not load bundled exam timetable.</span>';
-    else showToast('Could not load bundled exam timetable.');
+    if (statusEl) statusEl.innerHTML = '<span style="color:var(--red)">Could not load exam timetable.</span>';
+    else showToast('Could not load exam timetable.');
   }
 }
 
@@ -662,7 +662,7 @@ async function renderOfficialExamBundleBox(yid) {
   const box = document.getElementById('examOfficialBox');
   if (!box) return;
   const yr = getYear(yid);
-  box.innerHTML = '<div class="muted-note">Checking bundled Warwick exam timetable…</div>';
+  box.innerHTML = '<div class="muted-note">Checking Warwick exam timetable…</div>';
 
   try {
     const data = await loadExamTimetable();
@@ -670,8 +670,8 @@ async function renderOfficialExamBundleBox(yid) {
     if (!totalMods) {
       box.innerHTML = `
         <div class="exam-official-empty">
-          <strong>No official full timetable bundled for this period yet</strong>
-          <span>When Warwick releases the full exam timetable, Gradewick will auto-fill matching exams here automatically. Meanwhile, paste your personalised timetable or upload a file below.</span>
+          <strong>No official timetable published for this period yet</strong>
+          <span>When Warwick releases the full timetable, matching exams will fill in automatically. You can also paste your personalised timetable or upload a file below.</span>
         </div>`;
       return;
     }
@@ -683,25 +683,25 @@ async function renderOfficialExamBundleBox(yid) {
       ? ` (${info.matchedCodes.slice(0, 4).join(', ')}${info.matchedCodes.length > 4 ? ` +${info.matchedCodes.length - 4} more` : ''})`
       : '';
     const subText = totalMatched === 0
-      ? `None of your ${yr?.modules?.length || 0} modules in ${escapeHTML(yr?.label || 'this year')} have centrally timetabled ${escapeHTML(data.period || 'Warwick')} exams${data.updatedAt ? ` · updated ${escapeHTML(data.updatedAt)}` : ''}.`
+      ? `None of your ${yr?.modules?.length || 0} modules in ${escapeHTML(yr?.label || 'this year')} have a central ${escapeHTML(data.period || 'Warwick')} exam${data.updatedAt ? ` · updated ${escapeHTML(data.updatedAt)}` : ''}.`
       : allFilled
-        ? `Auto-filled <strong>${info.filledCount}</strong> matching exam${info.filledCount !== 1 ? 's' : ''} in ${escapeHTML(yr?.label || 'this year')}${escapeHTML(codesNote)}${data.updatedAt ? ` · updated ${escapeHTML(data.updatedAt)}` : ''}.`
-        : `Found <strong>${totalMatched}</strong> matching exam${totalMatched !== 1 ? 's' : ''} in ${escapeHTML(yr?.label || 'this year')}${escapeHTML(codesNote)}${data.updatedAt ? ` · updated ${escapeHTML(data.updatedAt)}` : ''}.`;
-    const btnLabel = allFilled ? 'Re-sync official dates' : 'Auto-fill exam dates';
+        ? `Filled in <strong>${info.filledCount}</strong> exam${info.filledCount !== 1 ? 's' : ''} in ${escapeHTML(yr?.label || 'this year')}${escapeHTML(codesNote)}${data.updatedAt ? ` · updated ${escapeHTML(data.updatedAt)}` : ''}.`
+        : `Found <strong>${totalMatched}</strong> exam${totalMatched !== 1 ? 's' : ''} in ${escapeHTML(yr?.label || 'this year')}${escapeHTML(codesNote)}${data.updatedAt ? ` · updated ${escapeHTML(data.updatedAt)}` : ''}.`;
+    const btnLabel = allFilled ? 'Refresh dates' : 'Auto-fill dates';
 
     box.innerHTML = `
       <div class="exam-official-ready">
         <div>
-          <div class="exam-official-title">${escapeHTML(data.period || 'Warwick Exam Timetable')} ${allFilled ? 'synced' : 'ready'}</div>
+          <div class="exam-official-title">${escapeHTML(data.period || 'Warwick Exam Timetable')} ${allFilled ? 'ready' : 'available'}</div>
           <div class="exam-official-sub">${subText}</div>
         </div>
         <button type="button" class="btn btn-primary btn-sm" id="examAutoFillOfficialBtn" ${totalMatched ? '' : 'disabled'}>
           ${icon('calendar', 13)} ${btnLabel}
         </button>
       </div>
-      <div class="form-help" style="margin-top:6px">Matching official exams sync automatically. Always double-check your personalised Warwick timetable for exact hall splits and seat numbers.</div>`;
+      <div class="form-help" style="margin-top:6px">Official dates fill in automatically. Check your personalised Warwick timetable for your exact room and seat.</div>`;
   } catch {
-    box.innerHTML = '<div class="muted-note">Bundled exam timetable unavailable offline — paste your personalised timetable or upload a file below.</div>';
+    box.innerHTML = '<div class="muted-note">Could not load the official timetable right now. Paste your personalised timetable or upload a file below.</div>';
   }
 }
 
@@ -740,10 +740,10 @@ export function openExamSchedule(yid) {
     }).join('');
 
     body.innerHTML = `
-      <p class="modal-hint-text">Official 2026/27 centrally timetabled Warwick examination periods and expected timetable publication dates (departments may also schedule local exams outside these windows).</p>
+      <p class="modal-hint-text">Official 2026/27 central Warwick exam periods and release dates. Departments may run local exams outside these dates.</p>
       <div class="exam-period-list">${rows}</div>
       <div class="modal-actions" style="margin-top:14px">
-        ${yid ? `<button type="button" class="btn btn-primary btn-sm" id="examScheduleImportBtn" data-yid="${escapeHTML(yid)}">${icon('upload', 13)} Import / auto-fill exam dates</button>` : ''}
+        ${yid ? `<button type="button" class="btn btn-primary btn-sm" id="examScheduleImportBtn" data-yid="${escapeHTML(yid)}">${icon('upload', 13)} Add / auto-fill exam dates</button>` : ''}
         <a href="${escapeHTML(WARWICK_EXAM_TIMETABLES_URL)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Warwick Timetables ${icon('externalLink', 12)}</a>
         <a href="${escapeHTML(WARWICK_EXAM_DATES_URL)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Official Dates Page ${icon('externalLink', 12)}</a>
       </div>`;

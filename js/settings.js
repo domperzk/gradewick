@@ -28,7 +28,7 @@ function pulseSavedStatus() {
   el.classList.add('is-saved');
   clearTimeout(_statusTimer);
   _statusTimer = setTimeout(() => {
-    el.textContent = 'All changes save automatically';
+    el.textContent = 'Changes save automatically';
     el.classList.remove('is-saved');
   }, 1200);
 }

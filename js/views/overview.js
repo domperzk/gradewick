@@ -106,9 +106,9 @@ function buildOverviewTargetPlanner() {
   } else {
     const needed = (sel * totalW - knownSum) / unknownW;
     if (needed <= 0) {
-      resultHtml = `<div class="ov-target-result ov-target-ok">You have already secured enough marks for a <strong>${escapeHTML(targetObj.label)}</strong>.</div>`;
+      resultHtml = `<div class="ov-target-result ov-target-ok">Already locked in for a <strong>${escapeHTML(targetObj.label)}</strong>.</div>`;
     } else if (needed > 100) {
-      resultHtml = `<div class="ov-target-result ov-target-warn">A <strong>${escapeHTML(targetObj.label)}</strong> is not achievable from current confirmed marks in graded years (would require ${needed.toFixed(1)}%).</div>`;
+      resultHtml = `<div class="ov-target-result ov-target-warn">A <strong>${escapeHTML(targetObj.label)}</strong> is not reachable from your confirmed marks (would need ${needed.toFixed(1)}%).</div>`;
     } else {
       const breakdown = APP.years.filter((yr) => (Number(yr.weighting) || 0) > 0 && yearMark(yr) === null)
         .map((yr) => `
@@ -118,7 +118,7 @@ function buildOverviewTargetPlanner() {
           </div>
         `).join('');
       resultHtml = `<div class="ov-target-result">
-        To achieve <strong>${escapeHTML(targetObj.label)} (${sel}%+)</strong>, your remaining weighted years need:
+        For a <strong>${escapeHTML(targetObj.label)} (${sel}%+)</strong>, your remaining weighted years need:
         <div class="ov-target-breakdown">${breakdown}</div>
       </div>`;
     }
@@ -126,7 +126,7 @@ function buildOverviewTargetPlanner() {
 
   return `<div class="ov-target-planner">
     <div class="ov-section-title">${icon('target', 15)} Degree Target Planner</div>
-    <div class="ov-section-sub">Choose a target classification to calculate the average needed in remaining ungraded years.</div>
+    <div class="ov-section-sub">Pick a target to see what average you need in your remaining years.</div>
     <div class="ov-target-btns">${targetBtns}</div>
     ${resultHtml}
   </div>`;
@@ -165,7 +165,7 @@ export function buildOverview() {
       <div class="ov-overall-card ov-overall-muted">
         <div class="ov-overall-label">Projected Degree Classification</div>
         <div class="ov-overall-mark" style="color:var(--tx4)">—</div>
-        <div class="ov-overall-sub">Assign year weightings below (or edit any year in the sidebar) to calculate your degree average.</div>
+        <div class="ov-overall-sub">Set year weights below (or edit a year in the sidebar) to see your degree average.</div>
       </div>`;
   }
 

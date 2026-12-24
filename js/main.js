@@ -704,7 +704,7 @@ async function hideEditedTab() {
   }
   renderExamBanner();
 
-  showToast(`Hidden ${label}. Restore anytime in Customise tabs.`, {
+  showToast(`Hid ${label}. Bring it back in Customise tabs.`, {
     undoFn: async () => {
       setTabVisible(key, true);
       persist({ recordEdit: false });
@@ -1245,7 +1245,7 @@ async function syncOfficialExams({ targetYears = null } = {}) {
       const periodLabel = data.period || 'Warwick';
       const codePreview = matchedCodes.length && matchedCodes.length <= 3 ? ` (${matchedCodes.join(', ')})` : '';
       showToast(
-        `Found & auto-filled ${totalChanged} ${periodLabel} exam${totalChanged === 1 ? '' : 's'}${codePreview}.`,
+        `Filled in ${totalChanged} ${periodLabel} exam${totalChanged === 1 ? '' : 's'}${codePreview}.`,
         { duration: 4500 }
       );
     } else {

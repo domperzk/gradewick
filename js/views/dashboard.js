@@ -50,39 +50,39 @@ export function buildExamReleaseBanner(yr) {
 
   const syncInfo = sameBundlePeriod && yr ? inspectYearOfficialExams(yr, bundle) : null;
 
-  let kicker = 'Warwick Exam Timetable Notice';
-  let headline = notice?.headline || `${periodLabel} exam timetable available`;
-  let detail = notice?.detail || 'Check your exam dates and verify exact room splits & seat numbers on your personalised Warwick timetable.';
+  let kicker = 'Warwick Exam Timetable';
+  let headline = notice?.headline || `${periodLabel} exam timetable is out`;
+  let detail = notice?.detail || 'Check your personalised Warwick timetable for your exact room and seat.';
   let primaryActionHtml = `
     <button type="button" class="btn btn-primary btn-xs" data-action="open-exam-import-from-banner" data-yid="${escapeHTML(yr?.id || '')}">
-      ${icon('upload', 12)} Import exam dates
+      ${icon('upload', 12)} Add exam dates
     </button>`;
 
   if (syncInfo && syncInfo.pendingCount > 0) {
     const n = syncInfo.pendingCount;
     const codesTxt = formatMatchedCodes(syncInfo.matchedCodes);
-    kicker = `Warwick Exam Timetable · ${n} match${n === 1 ? '' : 'es'} found`;
-    headline = `Found ${n} matching ${periodLabel} exam${n === 1 ? '' : 's'} for ${yr.label}`;
-    detail = `${codesTxt} — auto-fill official dates, start times, and venues into Assessments, then verify your seat number on your personalised timetable.`;
+    kicker = `Warwick Exams · ${n} found`;
+    headline = `Found ${n} ${periodLabel} exam${n === 1 ? '' : 's'} for ${yr.label}`;
+    detail = `${codesTxt}. Fill in dates, times and rooms automatically, then check your seat on your personalised timetable.`;
     primaryActionHtml = `
       <button type="button" class="btn btn-primary btn-xs" data-action="autofill-official-exams" data-yid="${escapeHTML(yr?.id || '')}">
         ${icon('calendar', 12)} Auto-fill ${n} exam${n === 1 ? '' : 's'}
       </button>
       <button type="button" class="btn btn-ghost btn-xs" data-action="open-exam-import-from-banner" data-yid="${escapeHTML(yr?.id || '')}">
-        ${icon('upload', 12)} Import / paste
+        ${icon('upload', 12)} Paste or upload
       </button>`;
   } else if (syncInfo && syncInfo.filledCount > 0) {
     const n = syncInfo.filledCount;
     const codesTxt = formatMatchedCodes(syncInfo.matchedCodes);
-    kicker = 'Warwick Exam Timetable · Auto-filled';
-    headline = `Found & auto-filled ${n} ${periodLabel} exam${n === 1 ? '' : 's'} (${codesTxt})`;
-    detail = `Official dates, start times, and venues are synced in Assessments. Always verify exact hall splits and seat numbers on your personalised Warwick timetable.`;
+    kicker = 'Warwick Exams';
+    headline = `${n} ${periodLabel} exam${n === 1 ? '' : 's'} filled in (${codesTxt})`;
+    detail = 'Dates, times and rooms are in Assessments. Check your personalised Warwick timetable for your exact room and seat.';
     primaryActionHtml = `
       <button type="button" class="btn btn-primary btn-xs" data-action="open-exam-import-from-banner" data-yid="${escapeHTML(yr?.id || '')}">
-        ${icon('upload', 12)} Add seat / import
+        ${icon('upload', 12)} Add seat / dates
       </button>`;
   } else if (sameBundlePeriod && yr?.modules?.length && notice) {
-    detail = `None of your ${yr.label} modules have centrally timetabled ${periodLabel} exams. ${notice.detail}`;
+    detail = `None of your ${yr.label} modules have a central ${periodLabel} exam. ${notice.detail}`;
   } else if (!notice) {
     return '';
   }
@@ -226,7 +226,7 @@ function buildDegreeBoundaryCard(yr) {
   };
 
   if (overall !== null) {
-    return renderMarkBlock(overall, 'Weighted across graded degree years.');
+    return renderMarkBlock(overall, 'Weighted across graded years.');
   }
 
   // Fallback strictly to the currently viewed year (confirmed first, then provisional)
@@ -234,7 +234,7 @@ function buildDegreeBoundaryCard(yr) {
   if (currentConfirmed !== null) {
     return renderMarkBlock(
       currentConfirmed,
-      `Based on ${yr.label} confirmed marks. Set year weightings in All Years for a full degree projection.`
+      `From ${yr.label} confirmed marks. Set year weights in All Years for a full degree projection.`
     );
   }
 
@@ -242,14 +242,14 @@ function buildDegreeBoundaryCard(yr) {
   if (currentProv) {
     return renderMarkBlock(
       currentProv.mark,
-      `Provisional average for ${yr.label} (${currentProv.gradedCatsEquiv} graded CATS equivalent).`
+      `Provisional average for ${yr.label} (${currentProv.gradedCatsEquiv} graded CATS).`
     );
   }
 
   return `<div class="dashboard-card degree-boundary-card">
     <div>
       <div class="dashboard-card-title">${icon('award', 15)} Projected Degree Classification</div>
-      <div class="degree-boundary-muted">Enter marks in Modules to calculate your projected classification.</div>
+      <div class="degree-boundary-muted">Enter marks in Modules to see your projected classification.</div>
     </div>
   </div>`;
 }
@@ -363,12 +363,12 @@ function buildDashboardTargetsCard(yr) {
         let cls = '';
         if (neededMark <= 0) {
           cls = 'is-reached';
-          copy = `Target already secured for <strong>${escapeHTML(target.label)}</strong>.`;
+          copy = `Already locked in for a <strong>${escapeHTML(target.label)}</strong>.`;
         } else if (neededMark > 100) {
           cls = 'is-impossible';
-          copy = `Requires <strong>${neededMark.toFixed(1)}%</strong> on the remaining <strong>${remainingWeight}%</strong> — <strong>not achievable</strong> from current marks.`;
+          copy = `Needs <strong>${neededMark.toFixed(1)}%</strong> on the remaining <strong>${remainingWeight}%</strong> (not reachable from current marks).`;
         } else {
-          copy = `Need <strong>${neededMark.toFixed(1)}%</strong> across the remaining <strong>${remainingWeight}%</strong> to reach <strong>${escapeHTML(target.label)}</strong>.`;
+          copy = `Need <strong>${neededMark.toFixed(1)}%</strong> on the remaining <strong>${remainingWeight}%</strong> for a <strong>${escapeHTML(target.label)}</strong>.`;
         }
 
         return `<div class="grade-target-row">
@@ -403,7 +403,7 @@ export function buildDashboard(yr) {
       <div class="empty-state-card">
         <div class="empty-state-icon">${icon('graduationCap', 22)}</div>
         <div class="empty-state-title">No modules in ${escapeHTML(yr?.label || 'this year')} yet</div>
-        <div class="empty-state-sub">Import your Warwick degree structure or search the module catalogue to start tracking grades.</div>
+        <div class="empty-state-sub">Load your Warwick course or search for modules to start tracking your marks.</div>
         <div class="btn-row" style="justify-content:center">
           <button type="button" class="btn btn-primary" data-action="open-add-module" data-yid="${escapeHTML(yr?.id || '')}">${icon('plus', 14)} Add a module</button>
           <button type="button" class="btn btn-ghost" data-action="open-onboarding">${icon('graduationCap', 14)} Course Setup</button>

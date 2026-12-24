@@ -416,12 +416,12 @@ export function buildClassTimetable(yr) {
     return `
       <div class="empty-state-card">
         <div class="empty-state-icon">${icon('calendarDays', 22)}</div>
-        <div class="empty-state-title">No class timetable imported</div>
+        <div class="empty-state-title">No timetable added yet</div>
         <div class="empty-state-sub">
-          Export your Warwick timetable at <strong>tabula.warwick.ac.uk → My Student Profile → Timetable → Export as iCal</strong>, download the <code>.ics</code> file, and drop it in. Parsed 100% locally.
+          Go to <strong>tabula.warwick.ac.uk → My Student Profile → Timetable → Export as iCal</strong>, download the calendar file and drop it in. Stays on your device.
         </div>
         <button type="button" class="btn btn-primary" data-action="tt-open-import" data-yid="${escapeHTML(yr.id)}">
-          ${icon('upload', 14)} Import .ics timetable
+          ${icon('upload', 14)} Upload timetable
         </button>
       </div>`;
   }
@@ -461,7 +461,7 @@ export function buildClassTimetable(yr) {
       ${weekendToggle}
       <div class="tt-spacer"></div>
       <button type="button" class="btn btn-ghost btn-sm" data-action="tt-open-import" data-yid="${escapeHTML(yr.id)}">
-        ${icon('refresh', 13)} Re-import
+        ${icon('refresh', 13)} Update
       </button>
       <button type="button" class="btn btn-danger btn-sm" data-action="tt-clear" data-yid="${escapeHTML(yr.id)}">
         ${icon('trash', 13)} Clear
@@ -845,7 +845,7 @@ export function ttToggleWeekends(yid) {
 export async function ttClear(yid) {
   const ok = await confirmDialog({
     title: 'Clear class timetable?',
-    message: 'Delete all imported class timetable events for this academic year.',
+    message: 'Delete all timetable events for this academic year.',
     confirmLabel: 'Clear timetable',
     danger: true,
   });
@@ -961,7 +961,7 @@ function ingestIcalText(yid, text) {
   APP.timetables[yid] = events.map(serialiseEvent);
   persist();
   if (statusEl) statusEl.innerHTML = `<span style="color:var(--gn)">Imported ${events.length} timetable events locally.</span>`;
-  showToast(`Imported ${events.length} timetable events.`);
+  showToast(`Added ${events.length} timetable events.`);
   setTimeout(() => {
     closeOverlay('ttImportOverlay');
     _onMutate?.(yid);
@@ -1002,7 +1002,7 @@ async function handleDirectUrlImport() {
     ingestIcalText(yid, text);
   } catch (err) {
     if (statusEl) {
-      statusEl.innerHTML = `<span style="color:var(--am)">Direct fetch blocked (${escapeHTML(err.message || 'CORS / authentication required')}). Gradewick does not use third-party proxies to protect your privacy. <a href="${escapeHTML(safeUrl)}" target="_blank" rel="noopener noreferrer" class="mod-url-link">Open this link while signed into Tabula</a> to download the <code>.ics</code> file, then drop it above.</span>`;
+      statusEl.innerHTML = `<span style="color:var(--am)">Could not load that link directly (${escapeHTML(err.message || 'login required')}). <a href="${escapeHTML(safeUrl)}" target="_blank" rel="noopener noreferrer" class="mod-url-link">Open this link while signed into Tabula</a> to download your calendar file, then drop it above.</span>`;
     }
   }
 }

@@ -162,6 +162,16 @@ export function dismissExamNotice(periodId) {
   } catch { /* ignore */ }
 }
 
+export function undismissExamNotice(periodId) {
+  if (!periodId) return;
+  try {
+    const current = new Set(getDismissedExamNotices());
+    if (!current.has(periodId)) return;
+    current.delete(periodId);
+    localStorage.setItem(EXAM_NOTICE_DISMISS_KEY, JSON.stringify([...current]));
+  } catch { /* ignore */ }
+}
+
 /**
  * Return the most relevant active exam timetable release notification for `now`,
  * or null if outside all publication/exam windows or already dismissed.
@@ -182,17 +192,17 @@ export function getActiveExamNotification(now = new Date(), dismissedIds = null)
   const period = active[0];
 
   let phase = 'general';
-  let headline = `${period.label} exam timetable released (${period.timetableReleaseLabel})`;
-  let detail = `Personalised timetables with seat numbers release ${period.personalisedReleaseLabel}. Exams run ${period.examDatesLabel}.`;
+  let headline = `${period.label} exam timetable is out (${period.timetableReleaseLabel})`;
+  let detail = `Personalised timetables with seat numbers come out ${period.personalisedReleaseLabel}. Exams run ${period.examDatesLabel}.`;
 
   if (todayIso >= period.examStart) {
     phase = 'ongoing';
-    headline = `${period.label} exam period is underway (${period.examDatesLabel})`;
-    detail = 'Double-check your exam start times, venues, and seat numbers on your personalised Warwick timetable.';
+    headline = `${period.label} exams are underway (${period.examDatesLabel})`;
+    detail = 'Check your start times, rooms and seat numbers on your personalised Warwick timetable.';
   } else if (todayIso >= period.personalisedRelease) {
     phase = 'personalised';
-    headline = `${period.label} personalised exam timetables are out (${period.personalisedReleaseLabel})`;
-    detail = `Exams run ${period.examDatesLabel}. Import your exam dates & seat numbers into Assessments to track countdowns.`;
+    headline = `${period.label} personalised timetables are out (${period.personalisedReleaseLabel})`;
+    detail = `Exams run ${period.examDatesLabel}. Add your room and seat numbers in Assessments.`;
   }
 
   return {

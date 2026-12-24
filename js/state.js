@@ -17,12 +17,12 @@ const LEGACY_TT_URL_KEY = 'gradewick_timetable_ical_url';
 export const DEFAULT_SUBTAB = 'dashboard';
 
 export const TAB_METADATA = [
-  { id: 'dashboard',   defaultName: 'Dashboard',          iconName: 'dashboard',    core: true,  optional: false, desc: 'Overview, degree projection & upcoming deadlines' },
-  { id: 'timetables',  defaultName: 'Timetable',          iconName: 'calendarDays', core: false, optional: false, desc: 'Weekly & monthly Warwick Tabula class schedule' },
-  { id: 'assessments', defaultName: 'Assessments',        iconName: 'clipboard',    core: false, optional: false, desc: 'Exams, coursework deadlines & .ics calendar export' },
-  { id: 'modules',     defaultName: 'Modules',            iconName: 'modules',      core: true,  optional: false, desc: 'Enter marks, Best N of M splits & module weightings' },
-  { id: 'target',      defaultName: 'Grade Simulator',    iconName: 'target',       core: false, optional: false, desc: 'What-if grade sliders & target mark solver' },
-  { id: 'checklist',   defaultName: 'Revision Checklist', iconName: 'checklist',    core: false, optional: true,  desc: 'Topic-by-topic revision progress tracker' },
+  { id: 'dashboard',   defaultName: 'Dashboard',          iconName: 'dashboard',    core: true,  optional: false, desc: 'Overview, degree projection and upcoming deadlines' },
+  { id: 'timetables',  defaultName: 'Timetable',          iconName: 'calendarDays', core: false, optional: false, desc: 'Weekly and monthly Tabula timetable' },
+  { id: 'assessments', defaultName: 'Assessments',        iconName: 'clipboard',    core: false, optional: false, desc: 'Exams, deadlines and calendar download' },
+  { id: 'modules',     defaultName: 'Modules',            iconName: 'modules',      core: true,  optional: false, desc: 'Marks, Best N of M splits and weightings' },
+  { id: 'target',      defaultName: 'Grade Simulator',    iconName: 'target',       core: false, optional: false, desc: 'What-if sliders and target mark solver' },
+  { id: 'checklist',   defaultName: 'Revision Checklist', iconName: 'checklist',    core: false, optional: true,  desc: 'Topic-by-topic revision tracker' },
 ];
 
 export const CORE_TAB_IDS = ['dashboard', 'modules'];
@@ -385,7 +385,7 @@ export function persist({ recordEdit = true } = {}) {
     clearTimeout(_saveTimer);
     _saveTimer = setTimeout(() => {
       el.classList.remove('saving');
-      if (lbl) lbl.textContent = 'Saved locally';
+      if (lbl) lbl.textContent = 'Saved';
     }, 650);
   }
   return true;

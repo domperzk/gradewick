@@ -79,7 +79,7 @@ export function buildDataHealthSummary() {
     </div>
     <div class="data-health-card">
       <div class="dhc-val">${stats.totalMarks}</div>
-      <div class="dhc-lbl">Grades entered</div>
+      <div class="dhc-lbl">Marks entered</div>
     </div>
     <div class="data-health-card">
       <div class="dhc-val">${stats.totalTopics}</div>
@@ -106,7 +106,7 @@ export function exportDataJSON() {
   downloadFile(`gradewick-backup-${dateStamp}.json`, JSON.stringify(APP, null, 2), 'application/json');
   recordBackupExported();
   hideBackupBanner();
-  showToast('JSON backup downloaded.');
+  showToast('Backup file saved.');
 }
 
 export function exportDataCSV() {
@@ -131,7 +131,7 @@ export function exportDataCSV() {
   const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
   const dateStamp = new Date().toISOString().slice(0, 10);
   downloadFile(`gradewick-grades-${dateStamp}.csv`, csv, 'text/csv;charset=utf-8');
-  showToast('CSV spreadsheet downloaded.');
+  showToast('Spreadsheet downloaded.');
 }
 
 function promptImportJSON() {
@@ -154,7 +154,7 @@ function promptImportJSON() {
       } catch (err) {
         await alertDialog({
           title: 'Could not read backup',
-          message: err.message || 'Invalid JSON file.',
+          message: err.message || 'That does not look like a valid backup file.',
         });
       }
     };
@@ -202,7 +202,7 @@ function confirmRestore() {
 async function handleHardReset() {
   const first = await confirmDialog({
     title: 'Reset all Gradewick data?',
-    message: 'This permanently deletes all academic years, modules, marks, checklists, class timetables, and settings from this browser.',
+    message: 'This deletes all years, modules, marks, checklists, timetables and settings from this browser.',
     confirmLabel: 'Reset everything',
     danger: true,
   });
@@ -215,7 +215,7 @@ async function handleHardReset() {
   closeOverlay('dataPrivacyOverlay');
   hideBackupBanner();
   if (typeof _onDataChanged === 'function') _onDataChanged();
-  showToast('All local data has been reset.');
+  showToast('Everything has been reset.');
 }
 
 // ── Backup Reminder Banner ──────────────────────────────────────────────────
@@ -274,7 +274,7 @@ export function printTranscript() {
   container.innerHTML = `
     <div class="pt-header">
       <div>
-        <div class="pt-title">${escapeHTML(s.name ? `${s.name} — Academic Summary` : 'Gradewick Academic Summary')}</div>
+        <div class="pt-title">${escapeHTML(s.name ? `${s.name} · Academic Summary` : 'Gradewick Academic Summary')}</div>
         <div class="pt-sub">${escapeHTML([s.uni, s.dept, s.courseTitle || s.code].filter(Boolean).join(' · ') || 'University of Warwick')}</div>
       </div>
       <div class="mono" style="font-size:11px;color:#444">Generated ${escapeHTML(todayStr)}</div>
@@ -285,7 +285,7 @@ export function printTranscript() {
       <div><div style="font-size:10px;text-transform:uppercase;color:#555">Academic Years</div><div class="mono" style="font-size:20px;font-weight:700">${APP.years.length}</div></div>
     </div>
     ${yearsHtml}
-    <div class="pt-footer">Unofficial student-maintained summary exported from Gradewick (local browser storage). Always verify final marks on Tabula / eVision.</div>
+    <div class="pt-footer">Unofficial summary from Gradewick. Always check final marks on Tabula / eVision.</div>
   `;
 
   window.print();

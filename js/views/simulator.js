@@ -29,7 +29,7 @@ export function buildSimulator(yr) {
     return `<div class="empty-state-card">
       <div class="empty-state-icon">${icon('target', 22)}</div>
       <div class="empty-state-title">No modules to simulate</div>
-      <div class="empty-state-sub">Add modules and assessment components first to model what-if scenarios and solve for degree targets.</div>
+      <div class="empty-state-sub">Add modules first to test what-if marks and degree targets.</div>
       <button type="button" class="btn btn-primary" data-action="open-add-module" data-yid="${escapeHTML(yr.id)}">${icon('plus', 14)} Add module</button>
     </div>`;
   }
@@ -85,18 +85,18 @@ export function buildSimulator(yr) {
       const neededAvg = (selTarget * totalW - otherKnownSum) / remainingW;
       requiredYearMarkForDegree = neededAvg;
       if (neededAvg <= 0) {
-        needHtml = `<div class="ov-target-result ov-target-ok">You have already secured enough marks for <strong>${escapeHTML(targetObj.label)}</strong>.</div>`;
+        needHtml = `<div class="ov-target-result ov-target-ok">Already locked in for a <strong>${escapeHTML(targetObj.label)}</strong>.</div>`;
       } else if (neededAvg > 100) {
-        needHtml = `<div class="ov-target-result ov-target-warn"><strong>${escapeHTML(targetObj.label)}</strong> is not achievable from confirmed marks in other years (requires ${neededAvg.toFixed(1)}%).</div>`;
+        needHtml = `<div class="ov-target-result ov-target-warn"><strong>${escapeHTML(targetObj.label)}</strong> is not reachable from confirmed marks in other years (needs ${neededAvg.toFixed(1)}%).</div>`;
       } else {
-        needHtml = `<div class="ov-target-result">To reach <strong>${escapeHTML(targetObj.label)} (${selTarget}%+)</strong> overall, ${escapeHTML(yr.label)} and remaining ungraded weighted years need an average of <strong style="color:${gradeColor(neededAvg)}">${neededAvg.toFixed(1)}%</strong>.</div>`;
+        needHtml = `<div class="ov-target-result">For a <strong>${escapeHTML(targetObj.label)} (${selTarget}%+)</strong> overall, ${escapeHTML(yr.label)} and remaining weighted years need an average of <strong style="color:${gradeColor(neededAvg)}">${neededAvg.toFixed(1)}%</strong>.</div>`;
       }
     }
 
     targetSection = `
       <div class="ov-target-planner">
         <div class="ov-section-title">${icon('target', 15)} Degree Target</div>
-        <div class="ov-section-sub">Select a classification target, then drag sliders below or click Solve to auto-fill remaining assessments.</div>
+        <div class="ov-section-sub">Pick a target, then drag the sliders below or click Solve to fill in remaining marks.</div>
         <div class="ov-target-btns">${targetBtns}</div>
         ${needHtml}
       </div>`;
@@ -222,12 +222,12 @@ export function buildSimulator(yr) {
   const anySimData = Object.keys(yr.futureModuleGrades).length > 0 || Object.keys(yr.futureComponentGrades).length > 0;
   const resetZone = `
     <div class="reset-zone">
-      <div class="reset-zone-title">${icon('sliders', 15)} Simulator Reset — ${escapeHTML(yr.label)}</div>
-      <div class="reset-zone-sub">Clear simulated estimates. Real marks entered in Modules are never changed.</div>
+      <div class="reset-zone-title">${icon('sliders', 15)} Reset simulator (${escapeHTML(yr.label)})</div>
+      <div class="reset-zone-sub">Clear your what-if numbers. Real marks in Modules are untouched.</div>
       <div class="reset-group">
         <div>
-          <div class="reset-group-label is-danger">Reset all simulated grades</div>
-          <div class="reset-group-desc">Return all unlocked assessments in ${escapeHTML(yr.label)} to their baseline defaults.</div>
+          <div class="reset-group-label is-danger">Reset simulated marks</div>
+          <div class="reset-group-desc">Reset all unlocked assessments in ${escapeHTML(yr.label)} back to defaults.</div>
         </div>
         <div class="reset-btns">
           <button type="button" class="btn btn-danger btn-sm" ${anySimData ? '' : 'disabled'} data-action="sim-reset-all" data-yid="${escapeHTML(yr.id)}">Reset simulator</button>
@@ -235,7 +235,7 @@ export function buildSimulator(yr) {
       </div>
     </div>`;
 
-  return `<p class="sim-intro">Model what-if scenarios for ungraded assessments. Confirmed marks entered in <strong>Modules</strong> stay locked.</p>${targetSection}${liveToolbar}${cardsHtml}${resetZone}`;
+  return `<p class="sim-intro">Test what-if marks for ungraded assessments. Confirmed marks from <strong>Modules</strong> stay locked.</p>${targetSection}${liveToolbar}${cardsHtml}${resetZone}`;
 }
 
 /**
@@ -369,7 +369,7 @@ export async function resetSimModule(yid, mid) {
   if (!yr || !mod) return false;
   const ok = await confirmDialog({
     title: `Reset ${mod.code} simulation?`,
-    message: 'Clear simulated marks for this module and return unlocked assessments to baseline defaults.',
+    message: 'Clear simulated marks for this module and reset unlocked assessments to defaults.',
     confirmLabel: 'Reset simulation',
     danger: true,
   });

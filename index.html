@@ -1,20 +1,20 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en-GB" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Gradewick — University of Warwick Grade Tracker &amp; Degree Calculator</title>
+  <title>Gradewick | University of Warwick Grade Tracker &amp; Degree Calculator</title>
   <link rel="canonical" href="https://gradewick.com/" />
-  <meta name="description" content="Free, local-first University of Warwick grade tracker, degree classification calculator, what-if exam simulator, and Tabula timetable viewer with 3,399 pre-loaded Warwick modules." />
+  <meta name="description" content="Free Warwick grade tracker, degree calculator, grade simulator and Tabula timetable viewer with 3,399 Warwick modules. Saved on your device, no account needed." />
   <meta name="theme-color" content="#4C1D6E" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Gradewick" />
   <meta property="og:url" content="https://gradewick.com/" />
-  <meta property="og:title" content="Gradewick — University of Warwick Grade Tracker" />
-  <meta property="og:description" content="Track Warwick module marks, Best N of M coursework rules, what-if exam scenarios, deadlines, and your Tabula timetable. 100% local, no login required." />
+  <meta property="og:title" content="Gradewick | University of Warwick Grade Tracker" />
+  <meta property="og:description" content="Track your Warwick marks, Best N of M coursework, what-if grades, exam dates and Tabula timetable. Saved on your device, no login needed." />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Gradewick — University of Warwick Grade Tracker" />
-  <meta name="twitter:description" content="Track Warwick module marks, Best N of M coursework rules, what-if exam scenarios, and your Tabula timetable. 100% local." />
+  <meta name="twitter:title" content="Gradewick | University of Warwick Grade Tracker" />
+  <meta name="twitter:description" content="Track your Warwick marks, Best N of M coursework, what-if grades, exam dates and Tabula timetable. Saved on your device." />
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" href="/favicon-32x32.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -127,7 +127,7 @@
         </button>
         <div class="autosave-indicator" id="autosaveIndicator" aria-live="polite">
           <span class="autosave-dot" aria-hidden="true"></span>
-          <span class="autosave-lbl">Saved locally</span>
+          <span class="autosave-lbl">Saved</span>
         </div>
       </div>
     </header>
@@ -168,7 +168,7 @@
       <div class="toggle-row">
         <div>
           <div class="toggle-label">Dark mode</div>
-          <div class="toggle-sub">Use a dark surface palette across all views</div>
+          <div class="toggle-sub">Dark theme across the app</div>
         </div>
         <label class="toggle-switch" for="cfg-dark">
           <input type="checkbox" id="cfg-dark" aria-label="Dark mode" />
@@ -178,7 +178,7 @@
       <div class="toggle-row">
         <div>
           <div class="toggle-label">Compact layout</div>
-          <div class="toggle-sub">Tighter row and card spacing</div>
+          <div class="toggle-sub">Tighter spacing on rows and cards</div>
         </div>
         <label class="toggle-switch" for="cfg-compact">
           <input type="checkbox" id="cfg-compact" aria-label="Compact layout" />
@@ -193,13 +193,13 @@
           <input type="color" class="colour-picker-input" id="cfg-customColour" aria-label="Choose custom accent colour" />
           <div>
             <div class="custom-colour-title">Custom colour</div>
-            <div class="custom-colour-sub">Contrast adjusts automatically for light and dark themes</div>
+            <div class="custom-colour-sub">Contrast adjusts for light and dark mode</div>
           </div>
         </div>
       </div>
 
-      <div class="settings-section-title" id="settingsTabsSection">Tabs &amp; Optional Features</div>
-      <p class="modal-hint-text">Choose which sections appear in your sidebar. Hidden tabs keep all your data and can be restored anytime. <strong>Dashboard</strong> and <strong>Modules</strong> stay pinned.</p>
+      <div class="settings-section-title" id="settingsTabsSection">Tabs</div>
+      <p class="modal-hint-text">Pick which tabs appear in the sidebar. Hiding a tab keeps its data. <strong>Dashboard</strong> and <strong>Modules</strong> stay on.</p>
       <div id="settingsTabsList" class="settings-tabs-list"></div>
 
       <div class="settings-section-title">Grading Scale &amp; Boundaries</div>
@@ -213,12 +213,12 @@
       </div>
       <div id="customBoundariesWrap" class="boundaries-editor"></div>
 
-      <div class="settings-section-title">Storage &amp; Backups</div>
-      <p class="modal-hint-text">Export spreadsheets, restore JSON backups, or reset data in <strong>Data &amp; Privacy</strong>.</p>
+      <div class="settings-section-title">Backups</div>
+      <p class="modal-hint-text">Download your marks or restore a backup in <strong>Data &amp; Privacy</strong>.</p>
       <button type="button" class="btn btn-ghost btn-sm" id="settingsGoDataBtn">Open Data &amp; Privacy</button>
 
       <div class="modal-actions settings-autosave-footer">
-        <span class="settings-autosave-note" id="settingsAutosaveStatus">All changes save automatically</span>
+        <span class="settings-autosave-note" id="settingsAutosaveStatus">Changes save automatically</span>
         <button type="button" class="btn btn-primary modal-action-end" data-close-overlay="settingsOverlay">Done</button>
       </div>
     </div>
@@ -241,7 +241,7 @@
       <div class="form-row">
         <label for="ye-weighting">Degree weighting (%)</label>
         <input class="form-inp form-inp-mono" id="ye-weighting" type="number" inputmode="decimal" min="0" max="100" step="1" placeholder="e.g. 0, 30, 70" />
-        <div class="form-help">Share of your final degree classification (for example, Year 1 = 0%, Year 2 = 30%, Year 3 = 70%).</div>
+        <div class="form-help">Share of your final degree (e.g. Year 1 = 0%, Year 2 = 30%, Year 3 = 70%).</div>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-primary" id="yearSaveBtn">Save year</button>
@@ -267,7 +267,7 @@
       <div class="form-row">
         <label for="te-name">Section name</label>
         <input class="form-inp" id="te-name" placeholder="e.g. Dashboard" />
-        <div class="form-help">Updates automatically as you type.</div>
+        <div class="form-help">Updates as you type.</div>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-primary" data-close-overlay="tabEditOverlay">Done</button>
@@ -308,10 +308,10 @@
       <div class="form-row">
         <label for="me-cats">Credits (CATS)</label>
         <input class="form-inp form-inp-mono form-inp-narrow" id="me-cats" type="number" inputmode="decimal" min="0" max="180" step="0.5" placeholder="15" />
-        <div class="form-help">Standard Warwick modules are 15 or 30 CATS.</div>
+        <div class="form-help">Most Warwick modules are 15 or 30 CATS.</div>
       </div>
       <div class="modal-report-bar" id="modReportBar" hidden>
-        <span>Outdated Warwick catalogue data?</span>
+        <span>Wrong Warwick catalogue info?</span>
         <a id="modReportLink" href="https://github.com/domperzk/gradewick/issues/new" target="_blank" rel="noopener noreferrer" class="mod-report-link">Report wrong weighting / CATS</a>
       </div>
       <div class="modal-actions">
@@ -347,7 +347,7 @@
         <input type="hidden" id="ce-category" />
         <div id="ce-category-custom-wrap" class="custom-cat-wrap" hidden>
           <input class="form-inp" id="ce-category-custom" placeholder="e.g. Lab Report, Presentation, Viva…" autocomplete="off" />
-          <div class="form-help">Enter a custom category label to override "Other".</div>
+          <div class="form-help">Type a custom category name to use instead of "Other".</div>
         </div>
       </div>
       <div class="form-grid-3">
@@ -411,12 +411,12 @@
         <div class="form-row">
           <label for="ce-readingTime">Reading time</label>
           <input class="form-inp form-inp-mono" id="ce-readingTime" placeholder="e.g. 15 mins" />
-          <div class="form-help">Allocated reading time before start.</div>
+          <div class="form-help">Before the exam starts.</div>
         </div>
         <div class="form-row">
           <label for="ce-seat">Seat number</label>
           <input class="form-inp form-inp-mono" id="ce-seat" placeholder="e.g. A14" />
-          <div class="form-help">Your assigned exam seat.</div>
+          <div class="form-help">Your exam seat.</div>
         </div>
       </div>
       <div class="form-row">
@@ -429,7 +429,7 @@
         <input type="hidden" id="ce-openBook" />
       </div>
       <div class="modal-report-bar" id="compReportBar" hidden>
-        <span>Catalogue weighting wrong for your stream?</span>
+        <span>Wrong weighting for your course?</span>
         <a id="compReportLink" href="https://github.com/domperzk/gradewick/issues/new" target="_blank" rel="noopener noreferrer" class="mod-report-link">Report wrong weighting / CATS</a>
       </div>
       <div class="modal-actions">
@@ -477,7 +477,7 @@
       <h2 class="modal-title" id="topicEditModName"></h2>
     </div>
     <div class="modal-body">
-      <p class="modal-hint-text">Add topics and optional sub-topics. A topic with sub-topics calculates its combined status automatically.</p>
+      <p class="modal-hint-text">Add topics and sub-topics. Topics with sub-topics update their own status.</p>
       <div id="topicEditorList"></div>
       <button type="button" class="btn-add-dashed" id="addTopicRowBtn">+ Add topic</button>
       <div class="modal-actions">
@@ -497,7 +497,7 @@
       </button>
       <div class="modal-eyebrow">Course Setup</div>
       <h2 class="modal-title" id="cpTitle">Set up your course</h2>
-      <p class="modal-sub" id="cpSub">Load your Warwick degree structure automatically, or add modules manually.</p>
+      <p class="modal-sub" id="cpSub">Load your Warwick course automatically, or add modules yourself.</p>
     </div>
     <div class="modal-body">
       <div id="cp-step-0">
@@ -507,14 +507,14 @@
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5"/></svg>
             </div>
             <div class="cp-path-title">Find my Warwick course</div>
-            <div class="cp-path-sub">Pick your department and degree to import core modules, CATS, and assessment weightings.</div>
+            <div class="cp-path-sub">Pick your department and course to load core modules, CATS and weightings.</div>
           </button>
           <button type="button" class="cp-path-card" id="cpManualBtn">
             <div class="cp-path-icon" aria-hidden="true">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
             </div>
             <div class="cp-path-title">Set up manually</div>
-            <div class="cp-path-sub">Start with a clean workspace and add modules from the catalogue whenever you are ready.</div>
+            <div class="cp-path-sub">Start blank and add modules yourself whenever you like.</div>
           </button>
         </div>
         <div class="privacy-badge" role="note" aria-label="Data privacy notice">
@@ -522,8 +522,8 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           </span>
           <div>
-            <strong>100% local storage. No backend.</strong>
-            <span>Your grades and timetable stay in your browser. Nothing is transmitted to any server.</span>
+            <strong>Stored on this device only.</strong>
+            <span>Your marks and timetable stay in this browser. Nothing is sent to a server.</span>
           </div>
         </div>
       </div>
@@ -555,10 +555,10 @@
         <div class="cp-preview-header" id="cp-preview-header"></div>
         <div class="cp-weighting-box" id="cp-weighting-box"></div>
         <div class="cp-mode-box" id="cp-mode-box" hidden></div>
-        <div class="cp-list-label">Core modules to import</div>
+        <div class="cp-list-label">Core modules</div>
         <div class="cp-preview-list" id="cp-preview-list"></div>
         <div class="modal-actions modal-actions-sticky">
-          <button type="button" class="btn btn-primary" id="cpConfirmBtn">Import course</button>
+          <button type="button" class="btn btn-primary" id="cpConfirmBtn">Load course</button>
           <button type="button" class="btn btn-ghost" id="cpSkipStep3Btn">Set up manually</button>
         </div>
       </div>
@@ -573,23 +573,23 @@
       <button type="button" class="modal-close" data-close-overlay="dataPrivacyOverlay" aria-label="Close">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
-      <div class="modal-eyebrow">Storage &amp; Portability</div>
+      <div class="modal-eyebrow">Backups &amp; Privacy</div>
       <h2 class="modal-title" id="dataPrivacyTitle">Data &amp; Privacy</h2>
     </div>
     <div class="modal-body">
-      <div class="settings-section-title">Storage Summary</div>
+      <div class="settings-section-title">What is saved</div>
       <div id="dataHealthSummary" class="data-health-grid"></div>
 
-      <div class="settings-section-title">Export</div>
-      <p class="modal-hint-text">Export grades as a CSV spreadsheet, or download a complete JSON backup including modules, marks, checklists, settings, and class timetables.</p>
+      <div class="settings-section-title">Download</div>
+      <p class="modal-hint-text">Download your marks as a spreadsheet, or save a backup file of everything.</p>
       <div class="btn-row">
-        <button type="button" class="btn btn-primary" id="exportCsvBtn">Download CSV</button>
-        <button type="button" class="btn btn-ghost" id="exportJsonBtn">Download JSON backup</button>
+        <button type="button" class="btn btn-primary" id="exportCsvBtn">Download spreadsheet</button>
+        <button type="button" class="btn btn-ghost" id="exportJsonBtn">Save backup file</button>
       </div>
 
-      <div class="settings-section-title">Import / Restore</div>
-      <p class="modal-hint-text">Restore a previously saved JSON backup. You will see a preview of its contents before anything is replaced.</p>
-      <button type="button" class="btn btn-ghost" id="importJsonBtn">Choose JSON backup…</button>
+      <div class="settings-section-title">Restore</div>
+      <p class="modal-hint-text">Load a saved backup file. You will see a preview before anything is replaced.</p>
+      <button type="button" class="btn btn-ghost" id="importJsonBtn">Choose backup file…</button>
 
       <div class="settings-section-title">Privacy</div>
       <div class="privacy-badge" role="note" aria-label="Data privacy notice">
@@ -597,15 +597,15 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         </span>
         <div>
-          <strong>100% local grade storage. No backend.</strong>
-          <span>Your grades, modules, and timetable stay on this device in browser localStorage and are never sent to any server. Basic cookieless page performance metrics (Cloudflare Web Analytics) are used to monitor speed and uptime with zero personal tracking.</span>
+          <strong>Saved on this device only.</strong>
+          <span>Your marks, modules and timetable stay on this device and are never sent anywhere. We use anonymous site stats (no cookies or personal tracking) just to check site speed and uptime.</span>
         </div>
       </div>
 
       <div class="settings-section-title">Danger Zone</div>
       <div class="danger-zone">
-        <div class="danger-zone-title">Permanent reset</div>
-        <div class="danger-zone-desc">Deletes all academic years, modules, marks, checklists, timetables, and settings from this browser. This cannot be undone.</div>
+        <div class="danger-zone-title">Reset everything</div>
+        <div class="danger-zone-desc">Deletes all years, modules, marks, checklists, timetables and settings from this device. This cannot be undone.</div>
         <button type="button" class="btn btn-danger" id="hardResetBtn">Reset all data</button>
       </div>
     </div>
@@ -620,10 +620,10 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
       <div class="modal-eyebrow">Backup Preview</div>
-      <h2 class="modal-title" id="restorePreviewTitle">Restore JSON backup?</h2>
+      <h2 class="modal-title" id="restorePreviewTitle">Restore from backup?</h2>
     </div>
     <div class="modal-body">
-      <p class="modal-hint-text">Restoring this file will replace your current workspace. Review the backup contents below first.</p>
+      <p class="modal-hint-text">This replaces your current data. Check what is inside first.</p>
       <div id="restorePreviewStats" class="data-health-grid"></div>
       <div id="restorePreviewMeta" class="restore-meta"></div>
       <div class="modal-actions">
@@ -645,7 +645,7 @@
       <h2 class="modal-title" id="supportModalTitle">Feedback &amp; Support</h2>
     </div>
     <div class="modal-body">
-      <p class="modal-hint-text">Report a bug, request a feature, or ask a question. Sanitised browser and settings metadata is attached to help reproduce issues.</p>
+      <p class="modal-hint-text">Spotted a bug or have an idea? Basic browser info is attached (no personal details) to help track it down.</p>
       <div class="form-row">
         <label>Topic</label>
         <div class="cat-selector" id="fbTypeSelector">
@@ -657,19 +657,19 @@
       </div>
       <div class="form-row">
         <label for="support-subject">Subject</label>
-        <input class="form-inp" id="support-subject" placeholder="e.g. Grade calculation mismatch for module CS118" />
+        <input class="form-inp" id="support-subject" placeholder="e.g. Wrong mark calculation for CS118" />
       </div>
       <div class="form-row">
         <label for="support-desc">Description</label>
-        <textarea class="form-inp form-textarea" id="support-desc" rows="5" placeholder="Describe what happened, what you expected, and the steps to reproduce…"></textarea>
+        <textarea class="form-inp form-textarea" id="support-desc" rows="5" placeholder="What happened and what did you expect?"></textarea>
       </div>
       <div class="support-debug-info" id="supportDebugInfo"></div>
       <div class="modal-report-bar">
-        <span>Spotted an outdated Warwick module weighting or CATS value?</span>
-        <a id="supportReportModuleLink" href="https://github.com/domperzk/gradewick/issues/new" target="_blank" rel="noopener noreferrer" class="mod-report-link">Report wrong weighting / CATS on GitHub</a>
+        <span>Wrong Warwick module weighting or CATS?</span>
+        <a id="supportReportModuleLink" href="https://github.com/domperzk/gradewick/issues/new" target="_blank" rel="noopener noreferrer" class="mod-report-link">Report it on GitHub</a>
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn btn-primary" id="sendFeedbackBtn">Open in email client</button>
+        <button type="button" class="btn btn-primary" id="sendFeedbackBtn">Open in email</button>
         <button type="button" class="btn btn-ghost" id="copyFeedbackBtn">Copy report</button>
         <button type="button" class="btn btn-ghost" data-close-overlay="supportOverlay">Cancel</button>
       </div>
@@ -698,35 +698,35 @@
       <button type="button" class="modal-close" data-close-overlay="ttImportOverlay" aria-label="Close">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
-      <div class="modal-eyebrow">Tabula Calendar</div>
-      <h2 class="modal-title" id="ttImportTitle">Import Class Timetable</h2>
+      <div class="modal-eyebrow">Tabula Timetable</div>
+      <h2 class="modal-title" id="ttImportTitle">Add your timetable</h2>
     </div>
     <div class="modal-body">
       <input type="hidden" id="ttImportYid" />
 
-      <div class="settings-section-title">Upload a .ics file (recommended)</div>
+      <div class="settings-section-title">Upload your calendar file (easiest)</div>
       <ol class="tt-import-steps">
-        <li>Sign in at <strong>tabula.warwick.ac.uk</strong> and open <strong>My Student Profile → Timetable → Export as iCal</strong>.</li>
-        <li>Open the iCal link in your browser to download the <code>.ics</code> file.</li>
-        <li>Drop the file below or choose it from your device.</li>
+        <li>Sign in at <strong>tabula.warwick.ac.uk</strong> and go to <strong>My Student Profile → Timetable → Export as iCal</strong>.</li>
+        <li>Open that link to download your calendar file (<code>.ics</code>).</li>
+        <li>Drop the file below or pick it from your device.</li>
       </ol>
 
       <div class="ics-dropzone" id="ttIcsDropzone">
         <input type="file" id="ttIcsFileInput" accept=".ics,text/calendar" class="sr-only" />
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-        <div class="ics-dropzone-title">Drop your <code>.ics</code> file here</div>
-        <div class="ics-dropzone-sub">or click to browse your device</div>
+        <div class="ics-dropzone-title">Drop your calendar file here</div>
+        <div class="ics-dropzone-sub">or click to choose from your device</div>
       </div>
 
       <details class="tt-url-details">
-        <summary>Or try a direct public iCal URL</summary>
+        <summary>Or paste a calendar link</summary>
         <div class="tt-url-details-body">
-          <p class="modal-hint-text">Gradewick fetches directly from your browser without third-party proxies. Authenticated Tabula links normally require downloading the <code>.ics</code> file above.</p>
+          <p class="modal-hint-text">Tabula links usually need a login, so downloading the calendar file above is easier.</p>
           <div class="form-row">
-            <label for="ttImportUrl">Direct iCal URL</label>
+            <label for="ttImportUrl">Calendar link</label>
             <input class="form-inp form-inp-mono" id="ttImportUrl" placeholder="https://…" />
           </div>
-          <button type="button" class="btn btn-ghost btn-sm" id="ttFetchUrlBtn">Fetch directly</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="ttFetchUrlBtn">Load link</button>
         </div>
       </details>
 
@@ -737,8 +737,8 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         </span>
         <div>
-          <strong>Parsed locally in your browser.</strong>
-          <span>Your timetable file and links are never sent to external servers or proxies.</span>
+          <strong>Stays on this device.</strong>
+          <span>Your timetable file is never uploaded or sent anywhere.</span>
         </div>
       </div>
     </div>
@@ -777,34 +777,34 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
       <div class="modal-eyebrow">Assessments</div>
-      <h2 class="modal-title" id="examImportTitle">Import Exam Dates</h2>
+      <h2 class="modal-title" id="examImportTitle">Add Exam Dates</h2>
     </div>
     <div class="modal-body">
       <input type="hidden" id="examImportYid" />
 
-      <div class="settings-section-title">1. Official Warwick Timetable (Automatic &amp; One-Click)</div>
+      <div class="settings-section-title">1. Official Warwick Timetable</div>
       <div id="examOfficialBox" class="exam-official-box"></div>
 
-      <div class="settings-section-title">2. Upload .xlsx, .csv, or .ics File</div>
-      <p class="modal-hint-text">Upload Warwick's full exam spreadsheet (<code>.xlsx</code> or <code>.csv</code>) or a calendar <code>.ics</code> file. Parsed 100% locally in your browser.</p>
+      <div class="settings-section-title">2. Upload a timetable file</div>
+      <p class="modal-hint-text">Upload Warwick's exam spreadsheet or a calendar file (<code>.xlsx</code>, <code>.csv</code> or <code>.ics</code>). Stays on your device.</p>
       <div class="exam-upload-row">
         <label class="btn btn-primary btn-sm file-btn">
-          Choose .xlsx, .csv, or .ics file
+          Choose file
           <input type="file" id="examImportFileInput" accept=".xlsx,.csv,.ics,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/calendar" class="sr-only" />
         </label>
         <label class="checkbox-inline">
           <input type="checkbox" id="examImportIncludeResits" />
-          <span>Include resit papers</span>
+          <span>Include resits</span>
         </label>
       </div>
 
-      <div class="settings-section-title">3. Paste Personalised Timetable (Add Seat Numbers &amp; Exact Halls)</div>
-      <p class="modal-hint-text">Copy and paste rows from your personalised Warwick exam timetable PDF or eVision/Tabula (including seat numbers and exact halls) below.</p>
+      <div class="settings-section-title">3. Paste Personalised Timetable</div>
+      <p class="modal-hint-text">Copy rows from your personalised Warwick timetable PDF or eVision (with seat numbers and rooms) and paste below.</p>
       <div class="form-row">
         <label for="examImportPasteInput" class="sr-only">Paste personalised exam timetable</label>
         <textarea class="form-inp form-textarea form-inp-mono" id="examImportPasteInput" rows="4" placeholder="e.g. CS126-15  28/05/2026  09:30  02:00  Panorama Room, Rootes Building  Seat A14"></textarea>
       </div>
-      <button type="button" class="btn btn-ghost btn-sm" id="examImportPasteBtn">Parse &amp; fill pasted dates</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="examImportPasteBtn">Fill pasted dates</button>
 
       <div id="examImportStatus" class="tt-import-status" aria-live="polite"></div>
     </div>
@@ -858,7 +858,7 @@
   <span class="backup-banner-icon" aria-hidden="true">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
   </span>
-  <div class="backup-banner-msg" id="backupBannerMsg">Back up your grades locally so you never lose changes if browser storage clears.</div>
+  <div class="backup-banner-msg" id="backupBannerMsg">Save a backup of your marks so you don't lose them if you clear your browser.</div>
   <div class="backup-banner-actions">
     <button type="button" class="btn btn-primary btn-sm" id="backupBannerDownloadBtn">Download backup</button>
     <button type="button" class="btn btn-ghost btn-sm" id="backupBannerLaterBtn">Later</button>

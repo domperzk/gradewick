@@ -104,7 +104,7 @@ async function ensureCoursesLoaded() {
     return true;
   } catch {
     if (grid) {
-      grid.innerHTML = '<div class="danger-zone" style="grid-column:1/-1"><div class="danger-zone-title">Course catalogue unavailable</div><div class="danger-zone-desc">Could not load <code>data/courses.json</code>. Serve Gradewick over HTTP or set up your modules manually.</div></div>';
+      grid.innerHTML = '<div class="danger-zone" style="grid-column:1/-1"><div class="danger-zone-title">Course list unavailable</div><div class="danger-zone-desc">Could not load the Warwick course list right now. Try refreshing, or add your modules yourself.</div></div>';
     }
     return false;
   }
@@ -235,7 +235,7 @@ function renderPreview() {
       <div class="cp-preview-header-title">${escapeHTML(c.course)}</div>
       <div class="cp-preview-header-meta">${escapeHTML([c.department, c.qualification, c.duration, c.ucas ? `UCAS ${c.ucas}` : ''].filter(Boolean).join(' · '))}</div>
       <div class="cp-preview-header-counts">${totalMods} core module${totalMods !== 1 ? 's' : ''} across ${numYears} year${numYears !== 1 ? 's' : ''} · ${withAssessments} with suggested assessment weightings</div>
-      <div class="cp-preview-note">Weightings are defaults from the Warwick catalogue — you can adjust any weighting or add Best N of M assignment rules in <strong>Modules</strong> after importing.</div>
+      <div class="cp-preview-note">These weightings come from the Warwick catalogue. You can edit any weighting or add Best N of M rules in <strong>Modules</strong> afterwards.</div>
     `;
   }
 
@@ -248,7 +248,7 @@ function renderPreview() {
       _importMode = 'replace';
       modeBox.hidden = false;
       modeBox.innerHTML = `
-        <div class="cp-list-label">Existing workspace data detected</div>
+        <div class="cp-list-label">You already have data here</div>
         <div class="cp-mode-options">
           <label class="checkbox-inline">
             <input type="radio" name="cpImportMode" value="replace" checked />
@@ -256,7 +256,7 @@ function renderPreview() {
           </label>
           <label class="checkbox-inline">
             <input type="radio" name="cpImportMode" value="add" />
-            <span>Add as new academic years (keep existing)</span>
+            <span>Add as new years (keep existing)</span>
           </label>
         </div>
       `;
@@ -270,7 +270,7 @@ function renderPreview() {
   const listEl = document.getElementById('cp-preview-list');
   if (!listEl) return;
   if (!yearMods.length) {
-    listEl.innerHTML = '<div class="muted-note">No core modules listed for this course in the dataset. Empty year tabs will be created so you can add modules from the catalogue.</div>';
+    listEl.innerHTML = '<div class="muted-note">No core modules listed for this course. Blank year tabs will be created so you can add modules yourself.</div>';
     return;
   }
 
@@ -315,9 +315,9 @@ async function confirmCourseImport() {
   const existingData = hasExistingUserData();
   if (existingData && _importMode === 'replace') {
     const ok = await confirmDialog({
-      title: 'Replace existing course data?',
-      message: 'This will replace all existing years, modules, marks, and checklists with the imported course structure. Class timetables for replaced years will also be removed.',
-      confirmLabel: 'Replace and import',
+      title: 'Replace current course?',
+      message: 'This replaces your current years, modules, marks, checklists and timetables with the new course.',
+      confirmLabel: 'Replace and load',
       danger: true,
     });
     if (!ok) return;
@@ -416,7 +416,7 @@ async function confirmCourseImport() {
   persist();
   closeOverlay('coursePickerOverlay');
   if (typeof _onComplete === 'function') _onComplete();
-  showToast(`${c.course} imported.`);
+  showToast(`${c.course} loaded.`);
 }
 
 export function showCourseOnboarding(firstRun = false) {

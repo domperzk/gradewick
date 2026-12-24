@@ -59,8 +59,8 @@ export function buildChecklist(yr) {
   if (!yr.modules || !yr.modules.length) {
     return `<div class="empty-state-card">
       <div class="empty-state-icon">${icon('checklist', 22)}</div>
-      <div class="empty-state-title">No modules to revise yet</div>
-      <div class="empty-state-sub">Add modules in the Modules tab to build topic-by-topic revision checklists.</div>
+      <div class="empty-state-title">No modules yet</div>
+      <div class="empty-state-sub">Add modules in the Modules tab to track revision topics here.</div>
       <button type="button" class="btn btn-primary" data-action="open-add-module" data-yid="${escapeHTML(yr.id)}">${icon('plus', 14)} Add module</button>
     </div>`;
   }
@@ -196,12 +196,12 @@ export function buildChecklist(yr) {
 
   const resetZone = `
     <div class="reset-zone">
-      <div class="reset-zone-title">${icon('sliders', 15)} Checklist Reset — ${escapeHTML(yr.label)}</div>
-      <div class="reset-zone-sub">Set all topic statuses back to "Not started". Your topic names and structure stay intact.</div>
+      <div class="reset-zone-title">${icon('sliders', 15)} Reset checklist (${escapeHTML(yr.label)})</div>
+      <div class="reset-zone-sub">Set all topics back to "Not started". Your topic names stay put.</div>
       <div class="reset-group">
         <div>
-          <div class="reset-group-label is-danger">Reset year checklist progress</div>
-          <div class="reset-group-desc">Clear revision status across all modules in ${escapeHTML(yr.label)}.</div>
+          <div class="reset-group-label is-danger">Reset progress</div>
+          <div class="reset-group-desc">Clear revision status across ${escapeHTML(yr.label)}.</div>
         </div>
         <div class="reset-btns">
           <button type="button" class="btn btn-danger btn-sm" data-action="cl-reset-all" data-yid="${escapeHTML(yr.id)}">Reset progress</button>
