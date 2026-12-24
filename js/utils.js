@@ -35,6 +35,28 @@ export function roundMark(val) {
   return Math.round(n * 10) / 10;
 }
 
+/**
+ * Parse a student mark entered as a percentage ("72", "72.5", "72%")
+ * or as a fraction ("6/7", "17 / 20", "7.5/10"). Returns a 0–100 number rounded to 1 d.p., or null if invalid.
+ */
+export function parseMarkInput(raw) {
+  const s = String(raw ?? '').trim().replace(/%$/, '').trim();
+  if (!s) return null;
+
+  const frac = s.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+  if (frac) {
+    const num = parseFloat(frac[1]);
+    const den = parseFloat(frac[2]);
+    if (!Number.isFinite(num) || !Number.isFinite(den) || den <= 0) return null;
+    return Math.min(100, Math.max(0, Math.round((num / den) * 1000) / 10));
+  }
+
+  if (!/^-?\d+(?:\.\d+)?$/.test(s)) return null;
+  const n = parseFloat(s);
+  if (!Number.isFinite(n)) return null;
+  return Math.min(100, Math.max(0, Math.round(n * 10) / 10));
+}
+
 export function currentAcademicStartYear(date = new Date()) {
   // Warwick academic year starts in late September; from August onwards show upcoming year.
   return date.getMonth() >= 7 ? date.getFullYear() : date.getFullYear() - 1;

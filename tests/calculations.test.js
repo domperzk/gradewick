@@ -4,12 +4,14 @@ import {
   evalSubItems,
   getComponentScore,
   getComponentSimState,
+  isYearFullyConfirmed,
   modEnteredWeight,
   modPartial,
   modTotal,
   moduleWeightStatus,
   solveModuleForTarget,
   solveYearForTarget,
+  yearMark,
 } from '../js/calculations.js';
 
 test('Best N of M drops lowest score and updates dynamically when scores change', () => {
@@ -236,4 +238,23 @@ test('Simulator target solvers account for locked Best N of M components', () =>
   const yrSolved = solveYearForTarget(yr, 70);
   assert.equal(yrSolved.possible, true);
   assert.equal(yrSolved.needed, 68.8);
+});
+
+test('isYearFullyConfirmed only returns true when every credit-bearing module is 100% graded', () => {
+  const m1 = { id: 'm1', code: 'CS249-15', cats: 15, components: [{ id: 'c1', weight: 100 }] };
+  const m2 = { id: 'm2', code: 'CS255-15', cats: 15, components: [{ id: 'c2', weight: 100 }] };
+  const m0 = { id: 'm0', code: 'FP0A4-0', cats: 0, components: [] };
+
+  // Only 1 of 2 modules graded -> yearMark exists, but year is NOT fully confirmed
+  const partialYear = { id: 'y2', modules: [m1, m2, m0], marks: { c1: 64 } };
+  assert.equal(yearMark(partialYear), 64);
+  assert.equal(isYearFullyConfirmed(partialYear), false);
+
+  // All credit-bearing modules graded -> year IS fully confirmed (0-CATS module ignored)
+  const doneYear = { id: 'y2', modules: [m1, m2, m0], marks: { c1: 64, c2: 76 } };
+  assert.equal(yearMark(doneYear), 70);
+  assert.equal(isYearFullyConfirmed(doneYear), true);
+
+  // Empty year -> false
+  assert.equal(isYearFullyConfirmed({ id: 'y3', modules: [], marks: {} }), false);
 });

@@ -17,6 +17,7 @@ let _courses = [];
 let _selectedDept = null;
 let _selectedCourse = null;
 let _yearWeightings = [];
+let _currentYearIdx = 0;
 let _importMode = 'replace';
 let _onComplete = null;
 
@@ -194,6 +195,22 @@ function renderWeightingControls(numYears) {
   const box = document.getElementById('cp-weighting-box');
   if (!box) return;
   const presets = WEIGHTING_PRESETS[numYears] || WEIGHTING_PRESETS[3];
+  const curStart = currentAcademicStartYear();
+  const year1Start = curStart - _currentYearIdx;
+
+  const yearPickerHtml = numYears > 1
+    ? `<div class="cp-curyear-block">
+        <div class="cp-list-label">Which year are you in now?</div>
+        <div class="cp-wt-presets">
+          ${Array.from({ length: numYears }, (_, idx) => `
+            <button type="button" class="btn btn-xs ${idx === _currentYearIdx ? 'btn-primary' : 'btn-ghost'}" data-cur-year="${idx}">
+              Year ${idx + 1}
+            </button>
+          `).join('')}
+        </div>
+        <div class="form-help">Sets Year ${_currentYearIdx + 1} to ${escapeHTML(formatAcademicYear(curStart))} so only your current year gets exam dates.</div>
+      </div>`
+    : '';
 
   const presetBtns = presets.map((p, idx) =>
     `<button type="button" class="btn btn-ghost btn-xs" data-wt-preset="${idx}">${escapeHTML(p.label)}</button>`
@@ -201,12 +218,13 @@ function renderWeightingControls(numYears) {
 
   const inputs = _yearWeightings.map((w, i) => `
     <label class="cp-wt-field">
-      <span>Year ${i + 1} (%)</span>
+      <span>Year ${i + 1} · ${escapeHTML(formatAcademicYear(year1Start + i))} (%)</span>
       <input type="number" inputmode="decimal" class="form-inp form-inp-mono form-inp-xs" data-wt-year="${i}" min="0" max="100" step="0.5" value="${w}" />
     </label>
   `).join('');
 
   box.innerHTML = `
+    ${yearPickerHtml}
     <div class="cp-list-label">Degree year weightings</div>
     <div class="cp-wt-presets">${presetBtns}</div>
     <div class="cp-wt-inputs">${inputs}</div>
@@ -218,6 +236,7 @@ function renderPreview() {
   const c = _selectedCourse;
   const yearMods = getCoreModulesByYear(c);
   const numYears = getCourseDurationYears(c);
+  _currentYearIdx = 0;
   const defaultPresets = WEIGHTING_PRESETS[numYears] || WEIGHTING_PRESETS[3];
   _yearWeightings = [...(defaultPresets[0]?.weights || Array(numYears).fill(0))];
   while (_yearWeightings.length < numYears) _yearWeightings.push(0);
@@ -329,14 +348,15 @@ async function confirmCourseImport() {
   APP.settings.courseTitle = c.course;
 
   const numYears = getCourseDurationYears(c);
-  const startYr = currentAcademicStartYear();
+  const safeCurIdx = Math.max(0, Math.min(numYears - 1, _currentYearIdx));
+  const year1Start = currentAcademicStartYear() - safeCurIdx;
 
   const newYears = [];
   for (let i = 1; i <= numYears; i++) {
     newYears.push({
       id: makeId('y'),
       label: `Year ${i}`,
-      acyr: formatAcademicYear(startYr + (i - 1)),
+      acyr: formatAcademicYear(year1Start + (i - 1)),
       modules: [],
       marks: {},
       checklist: {},
@@ -408,7 +428,7 @@ async function confirmCourseImport() {
     APP.timetables = {};
   }
 
-  APP.activeYear = newYears[0].id;
+  APP.activeYear = newYears[safeCurIdx]?.id || newYears[0].id;
   APP.activeOverview = false;
   APP.lastTab = {};
 
@@ -426,7 +446,7 @@ export function showCourseOnboarding(firstRun = false) {
   const titleEl = document.getElementById('cpTitle');
   const subEl = document.getElementById('cpSub');
   if (titleEl) titleEl.textContent = firstRun ? 'Set up your course' : 'Warwick Course Setup';
-  if (subEl) subEl.textContent = 'Load your Warwick degree structure automatically, or add modules manually.';
+  if (subEl) subEl.textContent = 'Load your Warwick course automatically, or add modules yourself.';
 
   goStep(0);
   openOverlay('coursePickerOverlay');
@@ -473,6 +493,19 @@ export function initOnboarding({ onComplete }) {
       const inp = document.getElementById('cp-course-search');
       if (inp) inp.value = '';
       goStep(3);
+      return;
+    }
+
+    const curYearBtn = e.target.closest('[data-cur-year]');
+    if (curYearBtn && _selectedCourse) {
+      // Preserve any custom weightings the user already typed before re-rendering
+      document.querySelectorAll('#cp-weighting-box input[data-wt-year]').forEach((inp) => {
+        const idx = Number(inp.dataset.wtYear);
+        const val = parseFloat(inp.value);
+        if (Number.isFinite(val)) _yearWeightings[idx] = val;
+      });
+      _currentYearIdx = Number(curYearBtn.dataset.curYear);
+      renderWeightingControls(getCourseDurationYears(_selectedCourse));
       return;
     }
 

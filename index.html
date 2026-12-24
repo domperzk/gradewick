@@ -219,7 +219,14 @@
     </div>
     <div class="modal-body">
       <div class="form-row"><label for="ye-label">Year label</label><input class="form-inp" id="ye-label" placeholder="e.g. Year 1" /></div>
-      <div class="form-row"><label for="ye-acyr">Academic year</label><input class="form-inp form-inp-mono" id="ye-acyr" placeholder="e.g. 2026/27" /></div>
+      <div class="form-row">
+        <label for="ye-acyr">Academic year</label>
+        <input class="form-inp form-inp-mono" id="ye-acyr" placeholder="e.g. 2026/27" />
+        <div id="yeCurrentYearWrap" class="ye-current-wrap" hidden>
+          <button type="button" class="btn btn-ghost btn-xs" id="yeSetCurrentBtn">Set as my current year</button>
+          <span class="form-help" id="yeCurrentYearHint">Shifts your other years so only this year gets current exam dates.</span>
+        </div>
+      </div>
       <div class="form-row">
         <label for="ye-weighting">Degree weighting (%)</label>
         <input class="form-inp form-inp-mono" id="ye-weighting" type="number" inputmode="decimal" min="0" max="100" step="1" placeholder="e.g. 0, 30, 70" />
@@ -333,7 +340,7 @@
         <div class="form-row"><label for="ce-weight">Weight (%)</label><input class="form-inp form-inp-mono" id="ce-weight" type="number" inputmode="decimal" min="0" max="100" step="0.5" placeholder="50" /></div>
         <div class="form-row">
           <label for="ce-mark">Mark (%)</label>
-          <input class="form-inp form-inp-mono" id="ce-mark" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="Optional" />
+          <input class="form-inp form-inp-mono" id="ce-mark" type="text" autocomplete="off" placeholder="e.g. 72 or 6/7" />
           <div class="form-help" id="ce-mark-sub-note" hidden>Auto-calculated below</div>
         </div>
         <div class="form-row"><label for="ce-date">Date</label><input class="form-inp form-inp-mono" id="ce-date" type="date" /></div>

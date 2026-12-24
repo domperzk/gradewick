@@ -9,6 +9,7 @@ import {
   getWeightedComponents,
   gradeClass,
   gradeColor,
+  isYearFullyConfirmed,
   modEnteredWeight,
   modTotal,
   normaliseSimGrade,
@@ -51,13 +52,14 @@ export function buildSimulator(yr) {
   if (totalW > 0 && targets.length) {
     let otherKnownSum = 0;
     let remainingW = 0;
-    const currentConfirmed = yearMark(yr);
+    const currentFullyConfirmed = isYearFullyConfirmed(yr);
+    const currentConfirmed = currentFullyConfirmed ? yearMark(yr) : null;
     const currentW = Number(yr.weighting) || 0;
 
     APP.years.forEach((y) => {
       const w = Number(y.weighting) || 0;
       if (!w) return;
-      const ym = yearMark(y);
+      const ym = isYearFullyConfirmed(y) ? yearMark(y) : null;
       if (ym !== null) otherKnownSum += ym * w;
       else remainingW += w;
     });

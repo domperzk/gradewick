@@ -281,6 +281,17 @@ export function yearMark(yr) {
 }
 
 /**
+ * True only when every credit-bearing module in `yr` has a 100% confirmed mark.
+ * Prevents target planners from treating a year as finished after just 1 module is graded.
+ */
+export function isYearFullyConfirmed(yr) {
+  if (!yr || !Array.isArray(yr.modules)) return false;
+  const creditMods = yr.modules.filter((m) => (Number(m.cats) || 0) > 0);
+  if (!creditMods.length) return false;
+  return creditMods.every((m) => modTotal(m, yr.marks) !== null);
+}
+
+/**
  * Provisional / running year average: includes partially graded modules,
  * weighting each module by `CATS × (enteredWeight / 100)` so a small 10% quiz
  * doesn't disproportionately outweigh a completed 30-CATS module.

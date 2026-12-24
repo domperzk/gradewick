@@ -5,6 +5,7 @@ import {
   gradeClass,
   gradeColor,
   gradedDegreeWeighting,
+  isYearFullyConfirmed,
   modPartial,
   modTotal,
   overallDegreeMark,
@@ -80,7 +81,7 @@ function buildOverviewTargetPlanner() {
   APP.years.forEach((yr) => {
     const w = Number(yr.weighting) || 0;
     if (!w) return;
-    const ym = yearMark(yr);
+    const ym = isYearFullyConfirmed(yr) ? yearMark(yr) : null;
     if (ym !== null) knownSum += ym * w;
     else unknownW += w;
   });
@@ -110,7 +111,7 @@ function buildOverviewTargetPlanner() {
     } else if (needed > 100) {
       resultHtml = `<div class="ov-target-result ov-target-warn">A <strong>${escapeHTML(targetObj.label)}</strong> is not reachable from your confirmed marks (would need ${needed.toFixed(1)}%).</div>`;
     } else {
-      const breakdown = APP.years.filter((yr) => (Number(yr.weighting) || 0) > 0 && yearMark(yr) === null)
+      const breakdown = APP.years.filter((yr) => (Number(yr.weighting) || 0) > 0 && !isYearFullyConfirmed(yr))
         .map((yr) => `
           <div class="ov-target-yr-row">
             <span class="ov-target-yr-lbl">${escapeHTML(yr.label)} (${yr.weighting}% weight)</span>

@@ -165,7 +165,12 @@ try {
   let courseCreditFixes = 0;
   let courseModulesUpdated = 0;
 
-  const compactCourses = rawCourses.map((course) => {
+  const compactCourses = rawCourses
+    .filter((course) => {
+      const title = String(course?.course || "").trim();
+      return title && !/^sign\s+in\b/i.test(title);
+    })
+    .map((course) => {
     const years = {};
     for (const [yrKey, yrVal] of Object.entries(course.years || {})) {
       const coreList = yrVal?.core || [];

@@ -12,6 +12,7 @@ import {
   getAutoSyncTargetYears,
   inferAcademicYearFromExams,
   inspectYearOfficialExams,
+  isYearEligibleForExams,
   normaliseExamDate,
   normaliseExamDuration,
   normaliseExamTime,
@@ -19,6 +20,7 @@ import {
   parseExamTableRows,
   parsePastedExamText,
 } from '../js/exam-parser.js';
+import { parseMarkInput } from '../js/utils.js';
 import {
   EXAM_PERIODS_2026_27,
   findExamPeriod,
@@ -514,4 +516,23 @@ test('auto-sync preserves manual edits, graded components, seats, and targets on
   const after = inspectYearOfficialExams(yr, bundle);
   assert.equal(after.pendingCount, 0);
   assert.equal(after.filledCount, 2); // MA140-10 (official) + IB114-15 (manual date)
+
+  // Past (2025/26) and future (2027/28) years are NOT eligible for 2026/27 exams
+  assert.equal(isYearEligibleForExams(years[0], years, bundle), false);
+  assert.equal(isYearEligibleForExams(years[1], years, bundle), true);
+  assert.equal(isYearEligibleForExams(years[2], years, bundle), false);
+});
+
+test('parseMarkInput converts fractions and percentages cleanly', () => {
+  assert.equal(parseMarkInput('6/7'), 85.7);
+  assert.equal(parseMarkInput('17 / 20'), 85);
+  assert.equal(parseMarkInput('7.5/10'), 75);
+  assert.equal(parseMarkInput('0/10'), 0);
+  assert.equal(parseMarkInput('8/7'), 100);
+  assert.equal(parseMarkInput('72'), 72);
+  assert.equal(parseMarkInput('72.5%'), 72.5);
+  assert.equal(parseMarkInput('110'), 100);
+  assert.equal(parseMarkInput('6/0'), null);
+  assert.equal(parseMarkInput('abc'), null);
+  assert.equal(parseMarkInput(''), null);
 });

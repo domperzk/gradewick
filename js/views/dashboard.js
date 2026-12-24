@@ -21,7 +21,7 @@ import { catBadgeHtml, daysUntilDate, escapeHTML, fmtDate, parseDate, roundMark 
 import { icon } from '../icons.js';
 import { WARWICK_EXAM_TIMETABLES_URL, getActiveExamNotification, getDismissedExamNotices } from '../exam-periods.js';
 import { getCachedExamTimetable } from '../data.js';
-import { inspectYearOfficialExams } from '../exam-parser.js';
+import { inspectYearOfficialExams, isYearEligibleForExams } from '../exam-parser.js';
 
 function formatMatchedCodes(codes) {
   if (!codes.length) return '';
@@ -34,6 +34,9 @@ export function buildExamReleaseBanner(yr) {
   const bundle = getCachedExamTimetable();
   const hasBundle = !!(bundle?.exams && Object.keys(bundle.exams).length > 0);
   const dismissed = new Set(getDismissedExamNotices());
+
+  // Only show exam notifications on the student's current academic year (never on past or future years)
+  if (!yr || !isYearEligibleForExams(yr, APP.years, hasBundle ? bundle : null)) return '';
 
   const bundlePeriodId = bundle?.periodId || '';
   const bundleDismissed = bundlePeriodId ? dismissed.has(bundlePeriodId) : false;

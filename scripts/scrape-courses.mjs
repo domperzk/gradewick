@@ -86,6 +86,7 @@ async function scrapeCoursePage(courseStub) {
 
   const $ = cheerio.load(html);
   const title = clean($("h1").first().text()) || courseStub.course;
+  if (/^sign\s+in\b/i.test(title) || /websignon/i.test(html)) return null;
   const pageText = $("body").text() || "";
 
   const ucasMatch = pageText.match(/\bUCAS(?:\s+code)?[:\s]+([A-Z0-9]{4})\b/i);

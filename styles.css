@@ -4212,6 +4212,20 @@ body.overlay-is-open { overflow: hidden; }
   font-weight: 600;
 }
 
+.cp-curyear-block {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--b1);
+}
+
+.ye-current-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 8px;
+}
+
 .exam-official-box {
   margin-bottom: 16px;
 }

@@ -14,7 +14,7 @@ import {
   totalCats,
 } from '../calculations.js';
 import { getCachedModule, isModulesLoaded, loadExamTimetable, lookupModule, searchModules } from '../data.js';
-import { applyExamsToYear, getAutoSyncTargetYears, inspectYearOfficialExams } from '../exam-parser.js';
+import { applyExamsToYear, inspectYearOfficialExams, isYearEligibleForExams } from '../exam-parser.js';
 import { undismissExamNotice } from '../exam-periods.js';
 import {
   CATEGORIES,
@@ -26,6 +26,7 @@ import {
   inferCategory,
   makeId,
   parseDate,
+  parseMarkInput,
   roundMark,
   sanitizeUrl,
 } from '../utils.js';
@@ -156,8 +157,8 @@ export function buildModules(yr) {
             </button>
           </div>`
         : `<div class="comp-mark-wrap">
-            <input id="inp-${escapeHTML(c.id)}" class="inp inp-num" type="number" inputmode="decimal" min="0" max="100" step="0.1"
-                   placeholder="—" value="${sc.hasMark ? escapeHTML(yr.marks?.[c.id]) : ''}"
+            <input id="inp-${escapeHTML(c.id)}" class="inp inp-num" type="text" autocomplete="off"
+                   placeholder="—" title="Enter a % or fraction like 6/7" value="${sc.hasMark ? escapeHTML(yr.marks?.[c.id]) : ''}"
                    aria-label="Mark for ${escapeHTML(c.name)}"
                    data-action="comp-mark-input" data-yid="${escapeHTML(yr.id)}" data-cid="${escapeHTML(c.id)}" />
             <span class="comp-mark-unit">%</span>
@@ -200,7 +201,7 @@ export function buildModules(yr) {
           </div>
           <div class="comp-mark-wrap">
             <input id="subinp-${escapeHTML(c.id)}-${escapeHTML(si.id)}" class="inp inp-num subitem-inline-inp"
-                   type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="—"
+                   type="text" autocomplete="off" placeholder="—" title="Enter a % or fraction like 6/7"
                    value="${hasEnteredMark(si.mark) ? escapeHTML(si.mark) : ''}"
                    aria-label="${escapeHTML(c.name)} — ${escapeHTML(si.name)} mark"
                    data-action="comp-subitem-mark" data-yid="${escapeHTML(yr.id)}" data-mid="${escapeHTML(mod.id)}" data-cid="${escapeHTML(c.id)}" data-siid="${escapeHTML(si.id)}" />
@@ -448,29 +449,26 @@ async function saveModEdit() {
     targetMod = newMod;
   }
 
-  // Check for matching official exam on new modules (or when a module code changes)
+  // Check for matching official exam on new modules (or when a module code changes) in the student's current academic year only
   let examToastNote = '';
   if (targetMod && (!_meModId || codeChanged)) {
     try {
       const examData = await loadExamTimetable();
-      if (examData?.exams && Object.keys(examData.exams).length) {
+      if (examData?.exams && Object.keys(examData.exams).length && isYearEligibleForExams(yr, APP.years, examData)) {
         const singleModYear = { ...yr, modules: [targetMod] };
         const info = inspectYearOfficialExams(singleModYear, examData);
         if (info.totalMatched > 0) {
           const periodLabel = examData.period || 'Warwick';
-          const targets = getAutoSyncTargetYears(APP.years, yr.id, examData);
           if (examData.periodId) undismissExamNotice(examData.periodId);
 
-          if (targets.some((t) => t.id === yr.id)) {
-            const res = applyExamsToYear(singleModYear, examData.exams, {
-              mode: 'auto',
-              source: 'official',
-              period: periodLabel,
-              periodId: examData.periodId || '',
-            });
-            if (res.changedComponents > 0) {
-              examToastNote = ` Filled in ${periodLabel} exam date.`;
-            }
+          const res = applyExamsToYear(singleModYear, examData.exams, {
+            mode: 'auto',
+            source: 'official',
+            period: periodLabel,
+            periodId: examData.periodId || '',
+          });
+          if (res.changedComponents > 0) {
+            examToastNote = ` Filled in ${periodLabel} exam date.`;
           } else if (info.pendingCount > 0) {
             examToastNote = ` Found a ${periodLabel} exam you can auto-fill.`;
           }
@@ -622,8 +620,8 @@ function syncSubItemsFromDOM() {
       const raw = markInp.value.trim();
       if (raw === '') item.mark = '';
       else {
-        const n = parseFloat(raw);
-        item.mark = Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : '';
+        const parsed = parseMarkInput(raw);
+        item.mark = parsed !== null ? parsed : '';
       }
     }
   });
@@ -718,8 +716,8 @@ function renderSubItemsEditor() {
       <div class="subitem-edit-row" data-si-id="${escapeHTML(si.id)}">
         <input type="text" class="form-inp subitem-edit-name" value="${escapeHTML(si.name)}" placeholder="Item ${idx + 1}" aria-label="Sub-assignment ${idx + 1} name" />
         <div class="comp-mark-wrap">
-          <input type="number" inputmode="decimal" class="form-inp form-inp-mono subitem-edit-mark" min="0" max="100" step="0.1"
-                 placeholder="—" value="${hasEnteredMark(si.mark) ? escapeHTML(si.mark) : ''}" aria-label="${escapeHTML(si.name || `Item ${idx + 1}`)} mark" />
+          <input type="text" autocomplete="off" class="form-inp form-inp-mono subitem-edit-mark"
+                 placeholder="—" title="Enter a % or fraction like 6/7" value="${hasEnteredMark(si.mark) ? escapeHTML(si.mark) : ''}" aria-label="${escapeHTML(si.name || `Item ${idx + 1}`)} mark" />
           <span class="comp-mark-unit">%</span>
         </div>
         <span class="subitem-pill is-empty">—</span>
@@ -913,10 +911,12 @@ function saveCompEdit() {
   } else if (markStr === '') {
     delete yr.marks[targetId];
   } else {
-    const parsedMark = parseFloat(markStr);
-    if (Number.isFinite(parsedMark)) {
-      yr.marks[targetId] = Math.min(100, Math.max(0, parsedMark));
+    const parsedMark = parseMarkInput(markStr);
+    if (parsedMark === null) {
+      showToast('Enter a percentage or fraction like 6/7.');
+      return;
     }
+    yr.marks[targetId] = parsedMark;
   }
 
   persist();

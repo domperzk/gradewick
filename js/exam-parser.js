@@ -477,29 +477,39 @@ function parseAcyrStartYear(acyr) {
   return m ? parseInt(m[1], 10) : null;
 }
 
+function defaultCurrentAcademicStartYear(date = new Date()) {
+  return date.getMonth() >= 7 ? date.getFullYear() : date.getFullYear() - 1;
+}
+
+/**
+ * Check whether a Gradewick year matches the academic year of an official exam timetable
+ * (e.g. 2026/27). Prevents past years (2025/26) and future years (2027/28) from getting
+ * current-year exam dates or notices.
+ */
+export function isYearEligibleForExams(yr, allYears = [], examsData = null, now = new Date()) {
+  if (!yr) return false;
+  const bundleAcyr = inferAcademicYearFromExams(examsData);
+  const targetStart = parseAcyrStartYear(bundleAcyr) ?? defaultCurrentAcademicStartYear(now);
+  const yrStart = parseAcyrStartYear(yr.acyr);
+
+  if (yrStart !== null) {
+    return yrStart === targetStart;
+  }
+
+  // Blank acyr: eligible only if no other year explicitly matches the target academic year
+  const hasExplicitMatch = Array.isArray(allYears) && allYears.some(
+    (other) => other && other.id !== yr.id && parseAcyrStartYear(other.acyr) === targetStart
+  );
+  return !hasExplicitMatch;
+}
+
 /**
  * Choose which years in APP.years should be auto-synced with a bundled official timetable.
- * Syncs years matching the timetable's academic year (or blank acyr), avoiding past/future degree years.
- * If no year matches the bundle's academic year, falls back to the active year unless it is strictly in the past.
+ * Only syncs years matching the timetable's academic year (or blank acyr if no year matches).
  */
-export function getAutoSyncTargetYears(years, activeYearId, examsData) {
+export function getAutoSyncTargetYears(years, _activeYearId, examsData) {
   if (!Array.isArray(years) || !years.length) return [];
-  const bundleAcyr = inferAcademicYearFromExams(examsData);
-  const bundleStart = parseAcyrStartYear(bundleAcyr);
-  if (!bundleStart) return years;
-
-  const exactMatches = years.filter((yr) => {
-    const start = parseAcyrStartYear(yr?.acyr);
-    return start === null || start === bundleStart;
-  });
-  if (exactMatches.length) return exactMatches;
-
-  const active = years.find((y) => y.id === activeYearId) || years[0];
-  const activeStart = parseAcyrStartYear(active?.acyr);
-  if (active && (activeStart === null || activeStart >= bundleStart)) {
-    return [active];
-  }
-  return [];
+  return years.filter((yr) => isYearEligibleForExams(yr, years, examsData));
 }
 
 function planModuleExamMatches(mod, papers, yrMarks, { mode = 'manual', period = '', periodId = '' } = {}) {

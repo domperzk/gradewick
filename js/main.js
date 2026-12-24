@@ -18,7 +18,7 @@ import {
   shouldShowBackupBanner,
   snoozeBackupBanner,
 } from './state.js';
-import { currentAcademicStartYear, escapeHTML, formatAcademicYear, makeId } from './utils.js';
+import { currentAcademicStartYear, escapeHTML, formatAcademicYear, makeId, parseMarkInput } from './utils.js';
 import { icon } from './icons.js';
 import { applyAppearanceFromSettings } from './theme.js';
 import { initToast, showToast } from './ui/toast.js';
@@ -568,7 +568,9 @@ async function openModuleInYear(yid, modId, tab = 'modules') {
 function openYearEdit(yid = null) {
   _yeEditId = yid || null;
   const yr = yid ? getYear(yid) : null;
-  const nextStart = currentAcademicStartYear() + APP.years.length;
+  const curStart = currentAcademicStartYear();
+  const curAcyr = formatAcademicYear(curStart);
+  const nextStart = curStart + APP.years.length;
 
   const yearEditEyebrow = document.getElementById('yearEditEyebrow');
   if (yearEditEyebrow) yearEditEyebrow.textContent = yr ? 'Edit Year' : 'Add Year';
@@ -577,7 +579,56 @@ function openYearEdit(yid = null) {
   document.getElementById('ye-acyr').value = yr ? (yr.acyr || '') : formatAcademicYear(nextStart);
   document.getElementById('ye-weighting').value = yr ? (yr.weighting || 0) : 0;
   document.getElementById('deleteYearBtn').style.display = yr && APP.years.length > 1 ? 'inline-flex' : 'none';
+
+  const curWrap = document.getElementById('yeCurrentYearWrap');
+  const curBtn = document.getElementById('yeSetCurrentBtn');
+  if (curWrap && curBtn) {
+    const showSetCurrent = !!(yr && yr.acyr !== curAcyr);
+    curWrap.hidden = !showSetCurrent;
+    curBtn.textContent = `Set as my current year (${curAcyr})`;
+  }
   openOverlay('yearEditOverlay');
+}
+
+async function setEditedYearAsCurrent() {
+  if (!_yeEditId) return;
+  const idx = APP.years.findIndex((y) => y.id === _yeEditId);
+  if (idx === -1) return;
+
+  const curStart = currentAcademicStartYear();
+  const year1Start = curStart - idx;
+
+  APP.years.forEach((y, i) => {
+    const nextAcyr = formatAcademicYear(year1Start + i);
+    y.acyr = nextAcyr;
+    // Clear auto-filled official exam dates from years that are no longer the current year
+    // (never touches user-edited or manually imported dates)
+    if (i !== idx) {
+      (y.modules || []).forEach((m) => {
+        (m.components || []).forEach((c) => {
+          if (c.examSource === 'official') {
+            c.date = '';
+            c.time = '';
+            c.duration = '';
+            c.readingTime = '';
+            c.location = '';
+            delete c.examSource;
+            delete c.examPeriodId;
+            delete c.examPaperCode;
+          }
+        });
+      });
+    }
+  });
+
+  const targetYr = APP.years[idx];
+  APP.activeYear = targetYr.id;
+  APP.activeOverview = false;
+  persist();
+  closeOverlay('yearEditOverlay');
+  await renderAll();
+  await syncOfficialExams();
+  showToast(`${targetYr.label} set as your current year (${targetYr.acyr}).`);
 }
 
 function saveYearEdit() {
@@ -761,9 +812,14 @@ async function handleMarkChange(yid, compId, el) {
   if (raw === '') {
     delete yr.marks[compId];
   } else {
-    const parsed = parseFloat(raw);
-    if (!Number.isFinite(parsed)) return;
-    yr.marks[compId] = Math.min(100, Math.max(0, parsed));
+    const parsed = parseMarkInput(raw);
+    if (parsed === null) {
+      el.value = yr.marks?.[compId] !== undefined ? String(yr.marks[compId]) : '';
+      showToast('Enter a percentage or fraction like 6/7.');
+      return;
+    }
+    yr.marks[compId] = parsed;
+    el.value = String(parsed);
   }
   persist();
 
@@ -785,9 +841,14 @@ async function handleSubItemMarkChange(yid, mid, cid, siid, el) {
   if (raw === '') {
     si.mark = '';
   } else {
-    const parsed = parseFloat(raw);
-    if (!Number.isFinite(parsed)) return;
-    si.mark = Math.min(100, Math.max(0, parsed));
+    const parsed = parseMarkInput(raw);
+    if (parsed === null) {
+      el.value = si.mark !== '' && si.mark !== undefined ? String(si.mark) : '';
+      showToast('Enter a percentage or fraction like 6/7.');
+      return;
+    }
+    si.mark = parsed;
+    el.value = String(parsed);
   }
   persist();
 
@@ -837,6 +898,7 @@ function wireGlobalEvents() {
 
   document.getElementById('yearSaveBtn')?.addEventListener('click', saveYearEdit);
   document.getElementById('deleteYearBtn')?.addEventListener('click', deleteCurrentYear);
+  document.getElementById('yeSetCurrentBtn')?.addEventListener('click', setEditedYearAsCurrent);
   ['ye-label', 'ye-acyr', 'ye-weighting'].forEach((id) => {
     document.getElementById(id)?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
@@ -1195,8 +1257,14 @@ function wireGlobalEvents() {
     const action = el.dataset?.action;
     if (!action) return;
 
-    if ((action === 'comp-mark-input' || action === 'comp-subitem-mark' || action === 'sim-comp-input' || action === 'sim-mod-all') && ['e', 'E', '+', '-'].includes(e.key)) {
+    if ((action === 'sim-comp-input' || action === 'sim-mod-all') && ['e', 'E', '+', '-'].includes(e.key)) {
       e.preventDefault();
+      return;
+    }
+
+    if (e.key === 'Enter' && (action === 'comp-mark-input' || action === 'comp-subitem-mark')) {
+      e.preventDefault();
+      el.blur();
       return;
     }
 

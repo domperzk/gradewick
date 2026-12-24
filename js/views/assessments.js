@@ -1,4 +1,4 @@
-import { UI_STATE, getYear, persist } from '../state.js';
+import { APP, UI_STATE, getYear, persist } from '../state.js';
 import { getComponentScore, gradeClass, gradeColor, hasEnteredMark, hasSubItems } from '../calculations.js';
 import {
   STANDARD_CATEGORIES,
@@ -8,6 +8,7 @@ import {
   escapeHTML,
   fmtDate,
   parseDate,
+  parseMarkInput,
 } from '../utils.js';
 import { icon } from '../icons.js';
 import { closeOverlay, openOverlay } from '../ui/modal.js';
@@ -268,8 +269,8 @@ function buildAssessmentList(items, yr, sortMode) {
                    data-action="open-exam-view" data-yid="${escapeHTML(yr.id)}" data-cid="${escapeHTML(c.id)}">
             ${item.mark !== null ? `${item.mark.toFixed(1)}%` : 'Scores'}
           </button>`
-        : `<input type="number" inputmode="decimal" class="inp tt-inline-mark" min="0" max="100" step="0.1"
-                 placeholder="Mark" value="${item.graded ? escapeHTML(yr.marks?.[c.id]) : ''}"
+        : `<input type="text" autocomplete="off" class="inp tt-inline-mark"
+                 placeholder="Mark" title="Enter a % or fraction like 6/7" value="${item.graded ? escapeHTML(yr.marks?.[c.id]) : ''}"
                  aria-label="Mark for ${escapeHTML(c.name)}"
                  data-action="comp-mark-input" data-yid="${escapeHTML(yr.id)}" data-cid="${escapeHTML(c.id)}" />`;
 
@@ -388,8 +389,8 @@ export function openExamView(yid, compId) {
       return `<div class="ev-sub-row ${isDropped ? 'is-dropped' : ''}">
         <span class="ev-sub-name">${escapeHTML(si.name)}</span>
         <div class="comp-mark-wrap">
-          <input type="number" inputmode="decimal" class="form-inp form-inp-mono form-inp-xs ev-sub-inp"
-                 data-ev-siid="${escapeHTML(si.id)}" min="0" max="100" step="0.1" placeholder="—"
+          <input type="text" autocomplete="off" class="form-inp form-inp-mono form-inp-xs ev-sub-inp"
+                 data-ev-siid="${escapeHTML(si.id)}" placeholder="—" title="Enter a % or fraction like 6/7"
                  value="${hasEnteredMark(si.mark) ? escapeHTML(si.mark) : ''}" aria-label="${escapeHTML(si.name)} mark" />
           <span class="comp-mark-unit">%</span>
         </div>
@@ -417,7 +418,7 @@ export function openExamView(yid, compId) {
       </div>` : ''}
       <div class="ev-mark-editor">
         <label for="ev-quick-mark" class="sr-only">Mark percentage</label>
-        <input type="number" inputmode="decimal" id="ev-quick-mark" class="form-inp form-inp-mono form-inp-narrow" min="0" max="100" step="0.1" placeholder="Enter mark %" value="${sc.hasMark ? escapeHTML(rawMark) : ''}" />
+        <input type="text" autocomplete="off" id="ev-quick-mark" class="form-inp form-inp-mono form-inp-narrow" placeholder="e.g. 72 or 6/7" value="${sc.hasMark ? escapeHTML(rawMark) : ''}" />
         <button type="button" class="btn btn-primary btn-sm" id="evSaveMarkBtn">Save mark</button>
         ${sc.hasMark ? '<button type="button" class="btn btn-ghost btn-sm" id="evClearMarkBtn">Clear</button>' : ''}
       </div>
@@ -675,7 +676,17 @@ async function renderOfficialExamBundleBox(yid) {
         </div>`;
       return;
     }
-    const { inspectYearOfficialExams } = await import('../exam-parser.js');
+    const { inferAcademicYearFromExams, inspectYearOfficialExams, isYearEligibleForExams } = await import('../exam-parser.js');
+    const eligible = isYearEligibleForExams(yr, APP.years, data);
+    const bundleAcyr = inferAcademicYearFromExams(data);
+    if (!eligible && bundleAcyr && yr?.acyr) {
+      box.innerHTML = `
+        <div class="exam-official-empty">
+          <strong>${escapeHTML(data.period || 'Warwick Exam Timetable')} is for ${escapeHTML(bundleAcyr)}</strong>
+          <span>${escapeHTML(yr.label)} is set to ${escapeHTML(yr.acyr)}, so ${escapeHTML(data.period || 'these')} exam dates won't auto-fill here. Switch to your ${escapeHTML(bundleAcyr)} year, or edit ${escapeHTML(yr.label)} in the sidebar if it's your current year.</span>
+        </div>`;
+      return;
+    }
     const info = inspectYearOfficialExams(yr, data);
     const totalMatched = info.totalMatched;
     const allFilled = totalMatched > 0 && info.pendingCount === 0;
@@ -768,8 +779,12 @@ export function initAssessmentsView({ onMutate, onOpenCompEdit }) {
       if (!yr) return;
       if (val === '') delete yr.marks[_examViewContext.compId];
       else {
-        const n = parseFloat(val);
-        if (Number.isFinite(n)) yr.marks[_examViewContext.compId] = Math.min(100, Math.max(0, n));
+        const parsed = parseMarkInput(val);
+        if (parsed === null) {
+          showToast('Enter a percentage or fraction like 6/7.');
+          return;
+        }
+        yr.marks[_examViewContext.compId] = parsed;
       }
       persist();
       _onMutate?.(yr.id);
@@ -792,16 +807,22 @@ export function initAssessmentsView({ onMutate, onOpenCompEdit }) {
       const mod = yr?.modules.find((m) => m.id === _examViewContext.modId);
       const comp = mod?.components.find((c) => c.id === _examViewContext.compId);
       if (!yr || !comp || !Array.isArray(comp.subItems)) return;
+      let hadInvalid = false;
       document.querySelectorAll('#ev-mark .ev-sub-inp').forEach((inp) => {
         const si = comp.subItems.find((s) => s.id === inp.dataset.evSiid);
         if (!si) return;
         const val = inp.value.trim();
         if (val === '') si.mark = '';
         else {
-          const n = parseFloat(val);
-          if (Number.isFinite(n)) si.mark = Math.min(100, Math.max(0, n));
+          const parsed = parseMarkInput(val);
+          if (parsed === null) hadInvalid = true;
+          else si.mark = parsed;
         }
       });
+      if (hadInvalid) {
+        showToast('Enter percentages or fractions like 6/7.');
+        return;
+      }
       persist();
       _onMutate?.(yr.id);
       closeOverlay('examViewOverlay');
@@ -818,6 +839,13 @@ export function initAssessmentsView({ onMutate, onOpenCompEdit }) {
       _onMutate?.(yr.id);
       closeOverlay('examViewOverlay');
       showToast('Scores cleared.');
+    }
+  });
+
+  document.getElementById('examViewOverlay')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.id === 'ev-quick-mark') {
+      e.preventDefault();
+      document.getElementById('evSaveMarkBtn')?.click();
     }
   });
 
