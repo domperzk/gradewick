@@ -177,79 +177,63 @@ function buildModuleChartSvg(yr, targetMin) {
         ${targetLine}
       </svg>
       <div class="svg-chart-legend">
-        <span class="svg-legend-item"><span class="svg-legend-swatch" style="background:var(--accent)"></span>Confirmed module</span>
-        <span class="svg-legend-item"><span class="svg-legend-swatch" style="background:var(--accent);opacity:0.45"></span>Provisional (in progress)</span>
+        <span class="svg-legend-item"><span class="svg-legend-swatch" style="background:var(--tx3);opacity:0.9"></span>Confirmed module</span>
+        <span class="svg-legend-item"><span class="svg-legend-swatch" style="background:var(--tx3);opacity:0.4"></span>Provisional (in progress)</span>
         ${targetMin ? `<span class="svg-legend-item"><span class="svg-legend-swatch" style="border-top:2px dashed var(--accent-text);height:0;width:14px"></span>Target (${targetMin}%)</span>` : ''}
       </div>
     </div>
   `;
 }
 
-function buildDegreeBoundaryCard(yr) {
+function buildDegreeProjectionStrip(yr) {
   const thresholds = getGradeThresholds();
   const overall = overallDegreeMark();
+  if (overall === null) return '';
 
-  const renderMarkBlock = (mark, sourceNote) => {
-    const rounded = roundMark(mark);
-    const col = gradeColor(rounded);
-    const cls = gradeClass(rounded);
-    const next = nextHigherThreshold(rounded);
-    const bl = borderlineZone(rounded);
+  const weightedGradedYears = APP.years.filter(
+    (y) => (Number(y.weighting) || 0) > 0 && yearMark(y) !== null
+  );
+  // Only show a separate degree projection strip when it represents multi-year
+  // progress or a different year than the active one; otherwise the active year
+  // summary card already shows the exact same figure cleanly.
+  const isDistinctProjection =
+    weightedGradedYears.length > 1 ||
+    (weightedGradedYears.length === 1 && weightedGradedYears[0].id !== yr.id);
+  if (!isDistinctProjection) return '';
 
-    let gapText = '';
-    if (!thresholds.length) {
-      gapText = 'Classification labels are disabled in Settings.';
-    } else if (next) {
-      gapText = `${next.gap.toFixed(1)} marks below ${next.threshold.label} (${next.threshold.min}%).`;
-    } else {
-      gapText = `Meeting the ${cls} classification threshold.`;
-    }
+  const rounded = roundMark(overall);
+  const col = gradeColor(rounded);
+  const cls = gradeClass(rounded);
+  const next = nextHigherThreshold(rounded);
+  const bl = borderlineZone(rounded);
 
-    const blBadge = bl
-      ? `<span class="borderline-pill">Borderline ${escapeHTML(bl.targetLabel)} (${bl.gap.toFixed(1)} below)</span>`
-      : '';
+  let gapText = '';
+  if (!thresholds.length) {
+    gapText = 'Classification labels are disabled in Settings.';
+  } else if (next) {
+    gapText = `${next.gap.toFixed(1)} marks below ${next.threshold.label} (${next.threshold.min}%)`;
+  } else {
+    gapText = `Meeting the ${cls} threshold`;
+  }
 
-    return `<div class="dashboard-card degree-boundary-card">
-      <div>
-        <div class="dashboard-card-title">${icon('award', 15)} Projected Degree Classification</div>
-        <div class="degree-boundary-mark" style="color:${col}">${rounded.toFixed(1)}%</div>
-        <div class="degree-boundary-class" style="color:${col}">
-          <span>${escapeHTML(thresholds.length ? cls : 'Percentage only')}</span>
-          ${blBadge}
-        </div>
+  const blBadge = bl
+    ? `<span class="borderline-pill">Borderline ${escapeHTML(bl.targetLabel)} (${bl.gap.toFixed(1)} below)</span>`
+    : '';
+
+  const yearCountNote = `Weighted across ${weightedGradedYears.length} graded year${weightedGradedYears.length === 1 ? '' : 's'}`;
+
+  return `<div class="dashboard-card degree-strip">
+    <div class="degree-strip-main">
+      <div class="degree-strip-label">Projected Degree</div>
+      <div class="degree-strip-score">
+        <span class="degree-strip-mark" style="color:${col}">${rounded.toFixed(1)}%</span>
+        <span class="degree-strip-class" style="color:${col}">${escapeHTML(thresholds.length ? cls : 'Percentage only')}</span>
+        ${blBadge}
       </div>
-      <div class="degree-boundary-gap">
-        <div>${escapeHTML(gapText)}</div>
-        ${sourceNote ? `<div class="degree-boundary-sub">${escapeHTML(sourceNote)}</div>` : ''}
-      </div>
-    </div>`;
-  };
-
-  if (overall !== null) {
-    return renderMarkBlock(overall, 'Weighted across graded years.');
-  }
-
-  // Fallback strictly to the currently viewed year (confirmed first, then provisional)
-  const currentConfirmed = yearMark(yr);
-  if (currentConfirmed !== null) {
-    return renderMarkBlock(
-      currentConfirmed,
-      `From ${yr.label} confirmed marks. Set year weights in All Years for a full degree projection.`
-    );
-  }
-
-  const currentProv = yearProvisionalMark(yr);
-  if (currentProv) {
-    return renderMarkBlock(
-      currentProv.mark,
-      `Provisional average for ${yr.label} (${currentProv.gradedCatsEquiv} graded CATS).`
-    );
-  }
-
-  return `<div class="dashboard-card degree-boundary-card">
-    <div>
-      <div class="dashboard-card-title">${icon('award', 15)} Projected Degree Classification</div>
-      <div class="degree-boundary-muted">Enter marks in Modules to see your projected classification.</div>
+    </div>
+    <div class="degree-strip-meta">
+      <div class="degree-strip-gap">${escapeHTML(gapText)} · ${escapeHTML(yearCountNote)}</div>
+      <button type="button" class="btn btn-ghost btn-xs" data-action="switch-overview">All Years</button>
     </div>
   </div>`;
 }
@@ -319,7 +303,7 @@ function buildUpcomingDeadlinesCard(yr) {
 
   return `<div class="dashboard-card">
     <div class="dashboard-card-hdr">
-      <div class="dashboard-card-title">${icon('calendar', 15)} Upcoming Deadlines</div>
+      <div class="dashboard-card-title">Upcoming Deadlines</div>
       ${viewAllBtn}
     </div>
     ${body}
@@ -385,7 +369,7 @@ function buildDashboardTargetsCard(yr) {
   return `<div class="dashboard-card dashboard-targets-card">
     <div class="toggle-row">
       <div>
-        <div class="dashboard-card-title" style="margin-bottom:2px">${icon('target', 15)} Required Remaining Marks</div>
+        <div class="dashboard-card-title" style="margin-bottom:2px">Required Remaining Marks</div>
         <div class="toggle-sub">Average needed on ungraded assessments per module</div>
       </div>
       <label class="toggle-switch">
@@ -411,11 +395,35 @@ export function buildDashboard(yr) {
       </div>`;
   }
 
+  const thresholds = getGradeThresholds();
   const confirmed = yearMark(yr);
   const provisional = yearProvisionalMark(yr);
   const totalYearCats = totalCats(yr);
   const completedCats = yr.modules.reduce((s, m) => s + (modTotal(m, yr.marks) !== null ? (Number(m.cats) || 0) : 0), 0);
   const catsPct = totalYearCats > 0 ? Math.min(100, Math.round((completedCats / totalYearCats) * 100)) : 0;
+
+  const primaryMark = confirmed !== null ? confirmed : (provisional?.mark ?? null);
+  const primaryRounded = primaryMark !== null ? roundMark(primaryMark) : null;
+  const primaryBl = primaryRounded !== null ? borderlineZone(primaryRounded) : null;
+  const primaryNext = primaryRounded !== null ? nextHigherThreshold(primaryRounded) : null;
+
+  const blBadge = primaryBl
+    ? `<span class="borderline-pill">Borderline ${escapeHTML(primaryBl.targetLabel)} (${primaryBl.gap.toFixed(1)} below)</span>`
+    : '';
+
+  let boundaryNote = '';
+  if (primaryRounded !== null) {
+    if (!thresholds.length) {
+      boundaryNote = 'Classification labels are disabled in Settings.';
+    } else if (primaryNext) {
+      boundaryNote = `${primaryNext.gap.toFixed(1)} marks below ${primaryNext.threshold.label} (${primaryNext.threshold.min}%).`;
+    } else {
+      boundaryNote = `Meeting the ${gradeClass(primaryRounded)} classification threshold.`;
+    }
+    if (confirmed === null && provisional) {
+      boundaryNote += ` Based on ${provisional.gradedCatsEquiv} graded CATS.`;
+    }
+  }
 
   let scoresHtml = '';
   if (confirmed !== null) {
@@ -425,6 +433,7 @@ export function buildDashboard(yr) {
         <div class="yr-score-inline">
           <div class="yr-grade-num" style="color:${gradeColor(confirmed)}">${confirmed.toFixed(1)}%</div>
           <div class="yr-grade-cls" style="color:${gradeColor(confirmed)}">${escapeHTML(gradeClass(confirmed))}</div>
+          ${blBadge}
         </div>
       </div>`;
   }
@@ -436,6 +445,7 @@ export function buildDashboard(yr) {
         <div class="yr-score-inline">
           <div class="yr-grade-num ${isPrimary ? '' : 'yr-grade-num-sm'}" style="color:${gradeColor(provisional.mark)}">${provisional.mark.toFixed(1)}%</div>
           <div class="yr-grade-cls" style="color:${gradeColor(provisional.mark)}">${escapeHTML(gradeClass(provisional.mark))}</div>
+          ${isPrimary ? blBadge : ''}
         </div>
       </div>`;
   }
@@ -444,7 +454,7 @@ export function buildDashboard(yr) {
       <div class="yr-score-block">
         <div class="yr-score-inline">
           <div class="yr-grade-num" style="color:var(--tx4)">—</div>
-          <div class="yr-grade-cls" style="color:var(--tx4)">No marks entered</div>
+          <div class="yr-grade-cls" style="color:var(--tx4)">No marks entered yet</div>
         </div>
       </div>`;
   }
@@ -462,32 +472,50 @@ export function buildDashboard(yr) {
     return `<span class="yr-pill">${escapeHTML(m.code)} ${valHtml}</span>`;
   }).join('');
 
+  const degreeStrip = buildDegreeProjectionStrip(yr);
+  const totalDegreeWeight = APP.years.reduce((s, y) => s + (Number(y.weighting) || 0), 0);
+  const showWeightsLink = !degreeStrip && (totalDegreeWeight === 0 || APP.years.length > 1);
+  const weightsNoteHtml = showWeightsLink
+    ? `<div class="yr-overview-foot">
+        <span>${
+          totalDegreeWeight === 0
+            ? 'No degree weightings set yet.'
+            : (yr.weighting ? `${yr.label} counts for ${yr.weighting}% of your degree.` : `${yr.label} does not count towards your final degree.`)
+        }</span>
+        <button type="button" class="inline-link-btn" data-action="switch-overview">${totalDegreeWeight === 0 ? 'Set degree weights in All Years' : 'View All Years'}</button>
+      </div>`
+    : '';
+
   const targetMin = APP.settings.dashboardTargetGrade || getTargetThresholds()[0]?.min || 70;
   const chartSvg = buildModuleChartSvg(yr, targetMin);
 
   const yearOverviewCard = `
     <div class="year-overview">
-      <div class="year-overview-kicker">${escapeHTML(yr.label)} ${yr.acyr ? `· ${escapeHTML(yr.acyr)}` : ''}</div>
+      <div class="year-overview-kicker">${escapeHTML(yr.label)}${yr.acyr ? ` · <span class="mono">${escapeHTML(yr.acyr)}</span>` : ''}${yr.weighting ? ` · <span class="mono">${yr.weighting}%</span> degree weight` : ''}</div>
       <div class="year-overview-scores">${scoresHtml}</div>
+      ${boundaryNote
+        ? `<div class="yr-boundary-note">${escapeHTML(boundaryNote)}</div>`
+        : '<div class="yr-boundary-note">Enter marks in Modules to see your average and projected classification.</div>'}
       <div class="cats-bar-wrap">
         <div class="cats-bar-hdr">
           <span>Confirmed CATS progress</span>
-          <span>${completedCats} / ${totalYearCats} CATS (${catsPct}%)</span>
+          <span class="mono">${completedCats} / ${totalYearCats} CATS (${catsPct}%)</span>
         </div>
         <div class="cats-bar-track"><div class="cats-bar-fill" style="width:${catsPct}%"></div></div>
       </div>
       <div class="yr-pills">${pills}</div>
+      ${weightsNoteHtml}
     </div>`;
 
   const chartCard = chartSvg
     ? `<div class="dashboard-card">
-        <div class="dashboard-card-title">${icon('barChart', 15)} Module Breakdown</div>
+        <div class="dashboard-card-title">Module Breakdown</div>
         ${chartSvg}
       </div>`
     : '';
 
   return (
-    buildDegreeBoundaryCard(yr) +
+    degreeStrip +
     yearOverviewCard +
     chartCard +
     buildUpcomingDeadlinesCard(yr) +

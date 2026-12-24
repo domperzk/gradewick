@@ -293,7 +293,7 @@ export function buildModules(yr) {
 
   const resetZone = `
     <div class="reset-zone">
-      <div class="reset-zone-title">${icon('sliders', 15)} Reset options (${escapeHTML(yr.label)})</div>
+      <div class="reset-zone-title">Reset options (${escapeHTML(yr.label)})</div>
       <div class="reset-zone-sub">Clear marks or modules for this year. For full backups or a full wipe, open <button type="button" class="cp-back-btn" data-action="open-data-privacy">Data &amp; Privacy</button>.</div>
       <div class="reset-group">
         <div>
@@ -327,7 +327,8 @@ export function openModEdit(yid, modId = null) {
   const yr = getYear(yid);
   const mod = modId ? yr?.modules.find((m) => m.id === modId) : null;
 
-  document.getElementById('modEditEyebrow').textContent = mod ? 'Edit Module' : 'Add Module';
+  const modEditEyebrow = document.getElementById('modEditEyebrow');
+  if (modEditEyebrow) modEditEyebrow.textContent = mod ? 'Edit Module' : 'Add Module';
   document.getElementById('modEditTitle').textContent = mod ? `${mod.code} · ${mod.name}` : 'Add Module';
   document.getElementById('me-code').value = mod ? mod.code : '';
   document.getElementById('me-name').value = mod ? mod.name : '';

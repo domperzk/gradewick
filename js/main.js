@@ -332,7 +332,7 @@ function renderSidebarNav(yid) {
   });
 
   rows.push(`
-    <button type="button" class="add-year-btn customise-tabs-btn" data-action="open-customize-tabs">
+    <button type="button" class="sidebar-quiet-btn customise-tabs-btn" data-action="open-customize-tabs">
       ${icon('sliders', 12)} Customise tabs
     </button>
   `);
@@ -570,8 +570,9 @@ function openYearEdit(yid = null) {
   const yr = yid ? getYear(yid) : null;
   const nextStart = currentAcademicStartYear() + APP.years.length;
 
-  document.getElementById('yearEditEyebrow').textContent = yr ? 'Edit Year' : 'Add Year';
-  document.getElementById('yearEditTitle').textContent = yr ? yr.label : 'New Academic Year';
+  const yearEditEyebrow = document.getElementById('yearEditEyebrow');
+  if (yearEditEyebrow) yearEditEyebrow.textContent = yr ? 'Edit Year' : 'Add Year';
+  document.getElementById('yearEditTitle').textContent = yr ? `Edit ${yr.label}` : 'New Academic Year';
   document.getElementById('ye-label').value = yr ? yr.label : `Year ${APP.years.length + 1}`;
   document.getElementById('ye-acyr').value = yr ? (yr.acyr || '') : formatAcademicYear(nextStart);
   document.getElementById('ye-weighting').value = yr ? (yr.weighting || 0) : 0;

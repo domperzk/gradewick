@@ -85,7 +85,7 @@ export function applyAppearanceFromSettings(settings = APP.settings) {
   }
 
   const hoverRgb = mixRgb(btnRgb, isDark ? whiteRgb : darkInkRgb, 0.14);
-  const textRgb = ensureContrastAgainst(baseRgb, surfaceRgb, 4.8, isDark);
+  const textRgb = ensureContrastAgainst(baseRgb, surfaceRgb, isDark ? 5.8 : 4.8, isDark);
 
   const root = document.documentElement.style;
   root.setProperty('--accent', rgbToHex(btnRgb));

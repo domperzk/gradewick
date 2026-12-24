@@ -57,7 +57,7 @@ function buildOverviewYearsChart(targetMin) {
   }).join('');
 
   return `<div class="dashboard-card">
-    <div class="dashboard-card-title">${icon('barChart', 15)} Year Averages</div>
+    <div class="dashboard-card-title">Year Averages</div>
     <div class="svg-chart-wrap">
       <svg class="svg-chart" viewBox="0 0 ${chartW} ${totalH}" role="img" aria-label="Year averages bar chart">
         ${grid}${bars}${targetLine}
@@ -125,7 +125,7 @@ function buildOverviewTargetPlanner() {
   }
 
   return `<div class="ov-target-planner">
-    <div class="ov-section-title">${icon('target', 15)} Degree Target Planner</div>
+    <div class="ov-section-title">Degree Target Planner</div>
     <div class="ov-section-sub">Pick a target to see what average you need in your remaining years.</div>
     <div class="ov-target-btns">${targetBtns}</div>
     ${resultHtml}

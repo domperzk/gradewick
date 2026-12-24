@@ -38,7 +38,7 @@ export const DEFAULT_TAB_NAMES = {
 };
 
 export const COLOUR_PRESETS = [
-  { name: 'Warwick Plum', light: '#4C1D6E', dark: '#7C3AED' },
+  { name: 'Warwick Plum', light: '#4C1D6E', dark: '#864694' },
   { name: 'Oxford Navy',  light: '#1E3A8A', dark: '#3B82F6' },
   { name: 'Teal',         light: '#0F766E', dark: '#14B8A6' },
   { name: 'Crimson',      light: '#9F1239', dark: '#E11D48' },

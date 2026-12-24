@@ -62,38 +62,36 @@ function countWorkspaceStats(data) {
   };
 }
 
+function plural(n, singular, pluralWord = `${singular}s`) {
+  return `${n === 1 ? singular : pluralWord}`;
+}
+
+function buildSummaryStripHtml(parts) {
+  return parts
+    .map((p) => `<span class="data-summary-item"><span class="data-summary-val">${escapeHTML(String(p.val))}</span>${p.label ? ` ${escapeHTML(p.label)}` : ''}</span>`)
+    .join('<span class="data-summary-sep" aria-hidden="true">·</span>');
+}
+
 export function buildDataHealthSummary() {
   const el = document.getElementById('dataHealthSummary');
   if (!el) return;
   const stats = countWorkspaceStats(APP);
   const storageKB = (getStorageBytes() / 1024).toFixed(1);
 
-  el.innerHTML = `
-    <div class="data-health-card">
-      <div class="dhc-val">${stats.years}</div>
-      <div class="dhc-lbl">Academic years</div>
-    </div>
-    <div class="data-health-card">
-      <div class="dhc-val">${stats.totalModules}</div>
-      <div class="dhc-lbl">Modules</div>
-    </div>
-    <div class="data-health-card">
-      <div class="dhc-val">${stats.totalMarks}</div>
-      <div class="dhc-lbl">Marks entered</div>
-    </div>
-    <div class="data-health-card">
-      <div class="dhc-val">${stats.totalTopics}</div>
-      <div class="dhc-lbl">Revision topics</div>
-    </div>
-    <div class="data-health-card">
-      <div class="dhc-val">${stats.totalTimetableEvents}</div>
-      <div class="dhc-lbl">Timetable events</div>
-    </div>
-    <div class="data-health-card">
-      <div class="dhc-val">${storageKB}<span class="dhc-unit"> KB</span></div>
-      <div class="dhc-lbl">Storage used</div>
-    </div>
-  `;
+  const parts = [
+    { val: stats.years, label: plural(stats.years, 'year') },
+    { val: stats.totalModules, label: plural(stats.totalModules, 'module') },
+    { val: stats.totalMarks, label: plural(stats.totalMarks, 'mark') },
+  ];
+  if (stats.totalTopics > 0) {
+    parts.push({ val: stats.totalTopics, label: plural(stats.totalTopics, 'topic') });
+  }
+  if (stats.totalTimetableEvents > 0) {
+    parts.push({ val: stats.totalTimetableEvents, label: plural(stats.totalTimetableEvents, 'timetable event') });
+  }
+  parts.push({ val: `${storageKB} KB`, label: '' });
+
+  el.innerHTML = buildSummaryStripHtml(parts);
 }
 
 export function openDataPrivacy() {
@@ -169,14 +167,19 @@ function openRestorePreview(data, filename) {
   const metaEl = document.getElementById('restorePreviewMeta');
 
   if (statsEl) {
-    statsEl.innerHTML = `
-      <div class="data-health-card"><div class="dhc-val">${stats.years}</div><div class="dhc-lbl">Years</div></div>
-      <div class="data-health-card"><div class="dhc-val">${stats.totalModules}</div><div class="dhc-lbl">Modules</div></div>
-      <div class="data-health-card"><div class="dhc-val">${stats.totalMarks}</div><div class="dhc-lbl">Grades</div></div>
-      <div class="data-health-card"><div class="dhc-val">${stats.totalTopics}</div><div class="dhc-lbl">Topics</div></div>
-      <div class="data-health-card"><div class="dhc-val">${stats.totalTimetableEvents}</div><div class="dhc-lbl">Events</div></div>
-      <div class="data-health-card"><div class="dhc-val">${stats.totalComponents}</div><div class="dhc-lbl">Assessments</div></div>
-    `;
+    const parts = [
+      { val: stats.years, label: plural(stats.years, 'year') },
+      { val: stats.totalModules, label: plural(stats.totalModules, 'module') },
+      { val: stats.totalComponents, label: plural(stats.totalComponents, 'assessment') },
+      { val: stats.totalMarks, label: plural(stats.totalMarks, 'mark') },
+    ];
+    if (stats.totalTopics > 0) {
+      parts.push({ val: stats.totalTopics, label: plural(stats.totalTopics, 'topic') });
+    }
+    if (stats.totalTimetableEvents > 0) {
+      parts.push({ val: stats.totalTimetableEvents, label: plural(stats.totalTimetableEvents, 'event') });
+    }
+    statsEl.innerHTML = buildSummaryStripHtml(parts);
   }
   if (metaEl) {
     const parts = [filename, data.settings?.dept, data.settings?.code].filter(Boolean);

@@ -196,7 +196,7 @@ export function buildChecklist(yr) {
 
   const resetZone = `
     <div class="reset-zone">
-      <div class="reset-zone-title">${icon('sliders', 15)} Reset checklist (${escapeHTML(yr.label)})</div>
+      <div class="reset-zone-title">Reset checklist (${escapeHTML(yr.label)})</div>
       <div class="reset-zone-sub">Set all topics back to "Not started". Your topic names stay put.</div>
       <div class="reset-group">
         <div>

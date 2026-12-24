@@ -95,7 +95,7 @@ export function buildSimulator(yr) {
 
     targetSection = `
       <div class="ov-target-planner">
-        <div class="ov-section-title">${icon('target', 15)} Degree Target</div>
+        <div class="ov-section-title">Degree Target</div>
         <div class="ov-section-sub">Pick a target, then drag the sliders below or click Solve to fill in remaining marks.</div>
         <div class="ov-target-btns">${targetBtns}</div>
         ${needHtml}
@@ -222,7 +222,7 @@ export function buildSimulator(yr) {
   const anySimData = Object.keys(yr.futureModuleGrades).length > 0 || Object.keys(yr.futureComponentGrades).length > 0;
   const resetZone = `
     <div class="reset-zone">
-      <div class="reset-zone-title">${icon('sliders', 15)} Reset simulator (${escapeHTML(yr.label)})</div>
+      <div class="reset-zone-title">Reset simulator (${escapeHTML(yr.label)})</div>
       <div class="reset-zone-sub">Clear your what-if numbers. Real marks in Modules are untouched.</div>
       <div class="reset-group">
         <div>
