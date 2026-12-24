@@ -1,4 +1,4 @@
-import { APP, DEFAULT_TAB_NAMES } from '../state.js';
+import { APP, DEFAULT_TAB_NAMES, isTabVisible } from '../state.js';
 import { escapeHTML } from '../utils.js';
 import { closeOverlay, isAnyOverlayOpen, openOverlay } from './modal.js';
 
@@ -26,6 +26,7 @@ function buildCommands(query) {
   const curYr = APP.years.find((y) => y.id === APP.activeYear) || APP.years[0];
   if (curYr) {
     Object.entries(DEFAULT_TAB_NAMES).forEach(([key, defName]) => {
+      if (!isTabVisible(key)) return;
       const label = APP.settings.tabNames?.[key] || defName;
       add('Views', label, curYr.label, () => _actions.switchSubtab(curYr.id, key));
     });
@@ -49,6 +50,7 @@ function buildCommands(query) {
   add('Actions', 'Print / Save PDF Transcript', 'Academic summary', () => _actions.printTranscript());
   add('Actions', 'Download JSON backup', 'Local backup', () => _actions.exportBackup());
   add('Actions', 'Open Settings', 'Profile, theme, grading boundaries', () => _actions.openSettings());
+  add('Actions', 'Customise tabs', 'Show or hide sidebar tabs & optional features', () => _actions.openCustomizeTabs());
   add('Actions', 'Open Data & Privacy', 'Storage, import, export', () => _actions.openDataPrivacy());
   add('Actions', 'Open Help & FAQ', 'Documentation', () => _actions.openHelp());
 

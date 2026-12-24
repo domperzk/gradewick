@@ -16,9 +16,21 @@ const LEGACY_TT_URL_KEY = 'gradewick_timetable_ical_url';
 
 export const DEFAULT_SUBTAB = 'dashboard';
 
+export const TAB_METADATA = [
+  { id: 'dashboard',   defaultName: 'Dashboard',          iconName: 'dashboard',    core: true,  optional: false, desc: 'Overview, degree projection & upcoming deadlines' },
+  { id: 'timetables',  defaultName: 'Timetable',          iconName: 'calendarDays', core: false, optional: false, desc: 'Weekly & monthly Warwick Tabula class schedule' },
+  { id: 'assessments', defaultName: 'Assessments',        iconName: 'clipboard',    core: false, optional: false, desc: 'Exams, coursework deadlines & .ics calendar export' },
+  { id: 'modules',     defaultName: 'Modules',            iconName: 'modules',      core: true,  optional: false, desc: 'Enter marks, Best N of M splits & module weightings' },
+  { id: 'target',      defaultName: 'Grade Simulator',    iconName: 'target',       core: false, optional: false, desc: 'What-if grade sliders & target mark solver' },
+  { id: 'checklist',   defaultName: 'Revision Checklist', iconName: 'checklist',    core: false, optional: true,  desc: 'Topic-by-topic revision progress tracker' },
+];
+
+export const CORE_TAB_IDS = ['dashboard', 'modules'];
+export const DEFAULT_VISIBLE_TABS = ['dashboard', 'timetables', 'assessments', 'modules', 'target'];
+
 export const DEFAULT_TAB_NAMES = {
   dashboard: 'Dashboard',
-  timetables: 'Timetables',
+  timetables: 'Timetable',
   assessments: 'Assessments',
   modules: 'Modules',
   target: 'Grade Simulator',
@@ -78,6 +90,7 @@ export function createDefaultState() {
       dashboardTargetGrade: 70,
       showGradeTargets: true,
       tabNames: { ...DEFAULT_TAB_NAMES },
+      visibleTabs: [...DEFAULT_VISIBLE_TABS],
     },
     years: [
       {
@@ -142,9 +155,34 @@ export function migrateData(data = APP) {
   if (!data.settings.tabNames) data.settings.tabNames = { ...DEFAULT_TAB_NAMES };
   if (data.settings.tabNames.checklist === 'Exam Checklist') data.settings.tabNames.checklist = 'Revision Checklist';
   if (data.settings.tabNames.target === 'Target Grades') data.settings.tabNames.target = 'Grade Simulator';
+  if (data.settings.tabNames.timetables === 'Timetables') data.settings.tabNames.timetables = 'Timetable';
   Object.keys(DEFAULT_TAB_NAMES).forEach((k) => {
     if (!data.settings.tabNames[k]) data.settings.tabNames[k] = DEFAULT_TAB_NAMES[k];
   });
+
+  const validTabIds = new Set(Object.keys(DEFAULT_TAB_NAMES));
+  if (!Array.isArray(data.settings.visibleTabs)) {
+    const hasExistingChecklistTopics = Array.isArray(data.years) && data.years.some((yr) =>
+      Object.values(yr?.checklist || {}).some((cl) => Array.isArray(cl?.topics) && cl.topics.length > 0)
+    );
+    const wasOnChecklist = Object.values(data.lastTab || {}).includes('checklist');
+    data.settings.visibleTabs = hasExistingChecklistTopics || wasOnChecklist
+      ? [...DEFAULT_VISIBLE_TABS, 'checklist']
+      : [...DEFAULT_VISIBLE_TABS];
+  } else {
+    const seen = new Set();
+    const cleaned = [];
+    for (const id of data.settings.visibleTabs) {
+      if (validTabIds.has(id) && !seen.has(id)) {
+        seen.add(id);
+        cleaned.push(id);
+      }
+    }
+    for (const coreId of CORE_TAB_IDS) {
+      if (!seen.has(coreId)) cleaned.push(coreId);
+    }
+    data.settings.visibleTabs = cleaned;
+  }
   if (!data.settings.gradeScale || !(data.settings.gradeScale in GRADE_SCALE_PRESETS)) {
     data.settings.gradeScale = DEFAULT_GRADE_SCALE;
   }
@@ -380,9 +418,27 @@ export function activeYear() {
   return getYear(APP.activeYear) || APP.years[0] || null;
 }
 
+export function isTabVisible(tabId) {
+  if (CORE_TAB_IDS.includes(tabId)) return true;
+  const list = APP.settings?.visibleTabs;
+  if (!Array.isArray(list)) return DEFAULT_VISIBLE_TABS.includes(tabId);
+  return list.includes(tabId);
+}
+
+export function setTabVisible(tabId, visible) {
+  if (!(tabId in DEFAULT_TAB_NAMES)) return false;
+  if (CORE_TAB_IDS.includes(tabId) && !visible) return false;
+  const current = new Set(Array.isArray(APP.settings?.visibleTabs) ? APP.settings.visibleTabs : DEFAULT_VISIBLE_TABS);
+  if (visible) current.add(tabId);
+  else current.delete(tabId);
+  for (const coreId of CORE_TAB_IDS) current.add(coreId);
+  APP.settings.visibleTabs = TAB_METADATA.map((t) => t.id).filter((id) => current.has(id));
+  return true;
+}
+
 export function getSubtab(yid) {
   const st = UI_STATE.yearSubtabs[yid] || APP.lastTab?.[yid] || DEFAULT_SUBTAB;
-  return st in DEFAULT_TAB_NAMES ? st : DEFAULT_SUBTAB;
+  return st in DEFAULT_TAB_NAMES && isTabVisible(st) ? st : DEFAULT_SUBTAB;
 }
 
 export function setSubtab(yid, st) {

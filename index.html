@@ -131,6 +131,7 @@
         </div>
       </div>
     </header>
+    <div id="examBannerSlot" class="no-print"></div>
     <div id="yearPanes">
       <div class="pane-skeleton" aria-hidden="true">
         <div class="skel-card skel-card-hero"></div>
@@ -197,6 +198,10 @@
         </div>
       </div>
 
+      <div class="settings-section-title" id="settingsTabsSection">Tabs &amp; Optional Features</div>
+      <p class="modal-hint-text">Choose which sections appear in your sidebar. Hidden tabs keep all your data and can be restored anytime. <strong>Dashboard</strong> and <strong>Modules</strong> stay pinned.</p>
+      <div id="settingsTabsList" class="settings-tabs-list"></div>
+
       <div class="settings-section-title">Grading Scale &amp; Boundaries</div>
       <div class="form-row">
         <label for="cfg-gradeScale">Classification scale</label>
@@ -212,9 +217,9 @@
       <p class="modal-hint-text">Export spreadsheets, restore JSON backups, or reset data in <strong>Data &amp; Privacy</strong>.</p>
       <button type="button" class="btn btn-ghost btn-sm" id="settingsGoDataBtn">Open Data &amp; Privacy</button>
 
-      <div class="modal-actions">
-        <button type="button" class="btn btn-primary" id="settingsSaveBtn">Save changes</button>
-        <button type="button" class="btn btn-ghost" id="settingsCancelBtn">Cancel</button>
+      <div class="modal-actions settings-autosave-footer">
+        <span class="settings-autosave-note" id="settingsAutosaveStatus">All changes save automatically</span>
+        <button type="button" class="btn btn-primary modal-action-end" data-close-overlay="settingsOverlay">Done</button>
       </div>
     </div>
   </div>
@@ -254,15 +259,20 @@
       <button type="button" class="modal-close" data-close-overlay="tabEditOverlay" aria-label="Close">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
-      <div class="modal-eyebrow">Rename Section</div>
-      <h2 class="modal-title" id="tabEditTitle">Rename navigation item</h2>
+      <div class="modal-eyebrow">Customise Section</div>
+      <h2 class="modal-title" id="tabEditTitle">Edit navigation tab</h2>
     </div>
     <div class="modal-body">
       <input type="hidden" id="te-key" />
-      <div class="form-row"><label for="te-name">Section name</label><input class="form-inp" id="te-name" placeholder="e.g. Dashboard" /></div>
+      <div class="form-row">
+        <label for="te-name">Section name</label>
+        <input class="form-inp" id="te-name" placeholder="e.g. Dashboard" />
+        <div class="form-help">Updates automatically as you type.</div>
+      </div>
       <div class="modal-actions">
-        <button type="button" class="btn btn-primary" id="tabSaveBtn">Save name</button>
-        <button type="button" class="btn btn-ghost" data-close-overlay="tabEditOverlay">Cancel</button>
+        <button type="button" class="btn btn-primary" data-close-overlay="tabEditOverlay">Done</button>
+        <button type="button" class="btn btn-ghost" id="tabResetNameBtn">Reset default</button>
+        <button type="button" class="btn btn-ghost modal-action-end" id="tabHideBtn">Hide tab</button>
       </div>
     </div>
   </div>

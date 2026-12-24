@@ -19,7 +19,6 @@ import {
   WARWICK_EXAM_TIMETABLES_URL,
   getExamPeriodStatus,
 } from '../exam-periods.js';
-import { buildExamReleaseBanner } from './dashboard.js';
 
 let _onMutate = null;
 let _onOpenCompEdit = null;
@@ -198,7 +197,7 @@ export function buildAssessments(yr) {
       </div>
     </div>`;
 
-  return `${buildExamReleaseBanner(yr)}${statsHtml}${toolbarHtml}${filtersHtml}<div id="assess-list-${escapeHTML(yr.id)}">${buildAssessmentList(items, yr, f.sort)}</div>`;
+  return `${statsHtml}${toolbarHtml}${filtersHtml}<div id="assess-list-${escapeHTML(yr.id)}">${buildAssessmentList(items, yr, f.sort)}</div>`;
 }
 
 function buildAssessmentList(items, yr, sortMode) {

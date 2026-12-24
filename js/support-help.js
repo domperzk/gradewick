@@ -164,7 +164,7 @@ const FAQS = [
   },
   {
     q: 'How do I import my Warwick Class Timetable from Tabula?',
-    a: `<p>Go to <strong>tabula.warwick.ac.uk → My Student Profile → Timetable → Export as iCal</strong>. Open that link while signed in to download your <code>.ics</code> file, then drop it into <strong>Timetables → Import .ics timetable</strong>.</p>
+    a: `<p>Go to <strong>tabula.warwick.ac.uk → My Student Profile → Timetable → Export as iCal</strong>. Open that link while signed in to download your <code>.ics</code> file, then drop it into <strong>Timetable → Import .ics timetable</strong>.</p>
         <p>Everything is parsed directly in your browser. Gradewick never sends your Tabula URL or calendar file through any third-party proxy.</p>`,
   },
   {

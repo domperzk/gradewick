@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { migrateData } from '../js/state.js';
+import {
+  DEFAULT_VISIBLE_TABS,
+  createDefaultState,
+  getSubtab,
+  isTabVisible,
+  migrateData,
+  setAppState,
+  setTabVisible,
+} from '../js/state.js';
 import { getComponentScore, modTotal } from '../js/calculations.js';
 import { buildModuleReportUrl } from '../js/utils.js';
 
@@ -74,6 +82,49 @@ test('Pre-upgrade v1 localStorage payload migrates cleanly without losing marks 
   assert.equal(yr.checklist.m1.topics[0].name, 'Integration');
   assert.equal(yr.checklist.m1.topics[0].status, 'mastered');
   assert.equal(yr.checklist.m1.topics[1].status, 'not-started');
+
+  // Existing users with checklist topics keep Revision Checklist visible automatically
+  assert.ok(migrated.settings.visibleTabs.includes('checklist'));
+  assert.equal(migrated.settings.tabNames.timetables, 'Timetable');
+});
+
+test('Tab visibility defaults to 5 main tabs, migrates Timetables -> Timetable, and protects core tabs', () => {
+  const fresh = createDefaultState();
+  assert.deepEqual(fresh.settings.visibleTabs, DEFAULT_VISIBLE_TABS);
+  assert.equal(fresh.settings.tabNames.timetables, 'Timetable');
+  assert.equal(fresh.settings.visibleTabs.includes('checklist'), false);
+
+  // Legacy "Timetables" label migrates to "Timetable", while custom names are preserved
+  const legacyDefault = migrateData({
+    settings: { tabNames: { timetables: 'Timetables' } },
+    years: [{ id: 'y1', label: 'Year 1', modules: [], checklist: {} }],
+  });
+  assert.equal(legacyDefault.settings.tabNames.timetables, 'Timetable');
+  assert.deepEqual(legacyDefault.settings.visibleTabs, DEFAULT_VISIBLE_TABS);
+
+  const customRenamed = migrateData({
+    settings: { tabNames: { timetables: 'Lectures' } },
+    years: [{ id: 'y1', label: 'Year 1', modules: [], checklist: {} }],
+  });
+  assert.equal(customRenamed.settings.tabNames.timetables, 'Lectures');
+
+  // Core tabs (dashboard, modules) cannot be hidden; hiding active tab falls back to dashboard
+  setAppState(createDefaultState());
+  assert.equal(setTabVisible('dashboard', false), false);
+  assert.equal(setTabVisible('modules', false), false);
+  assert.equal(isTabVisible('dashboard'), true);
+  assert.equal(isTabVisible('modules'), true);
+
+  assert.equal(setTabVisible('checklist', true), true);
+  assert.equal(isTabVisible('checklist'), true);
+  assert.equal(setTabVisible('timetables', false), true);
+  assert.equal(isTabVisible('timetables'), false);
+
+  const stateWithHiddenLastTab = createDefaultState();
+  stateWithHiddenLastTab.settings.visibleTabs = ['dashboard', 'modules'];
+  stateWithHiddenLastTab.lastTab = { y1: 'timetables' };
+  setAppState(stateWithHiddenLastTab);
+  assert.equal(getSubtab('y1'), 'dashboard');
 });
 
 test('buildModuleReportUrl pre-fills GitHub Issues title and body with module metadata', () => {

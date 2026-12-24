@@ -1,4 +1,4 @@
-import { APP, getYear, persist } from '../state.js';
+import { APP, getYear, isTabVisible, persist } from '../state.js';
 import { escapeHTML, sanitizeUrl } from '../utils.js';
 import { icon } from '../icons.js';
 import { closeOverlay, confirmDialog, openOverlay } from '../ui/modal.js';
@@ -913,7 +913,7 @@ export function ttOpenEvent(yid, eventKey) {
         </div>
         <div class="btn-row">
           <button type="button" class="btn btn-ghost btn-xs" id="ttevOpenModulesBtn">Open in Modules</button>
-          <button type="button" class="btn btn-ghost btn-xs" id="ttevOpenChecklistBtn">Open Checklist</button>
+          ${isTabVisible('checklist') ? '<button type="button" class="btn btn-ghost btn-xs" id="ttevOpenChecklistBtn">Open Checklist</button>' : ''}
         </div>
       `;
     } else {

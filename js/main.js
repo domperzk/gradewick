@@ -1,16 +1,20 @@
 import {
   APP,
+  CORE_TAB_IDS,
   DEFAULT_SUBTAB,
   DEFAULT_TAB_NAMES,
+  TAB_METADATA,
   activeYear,
   dismissBackupBanner,
   getSubtab,
   getYear,
   hasSeenOnboarding,
+  isTabVisible,
   loadApp,
   persist,
   setStorageErrorHandler,
   setSubtab,
+  setTabVisible,
   shouldShowBackupBanner,
   snoozeBackupBanner,
 } from './state.js';
@@ -19,7 +23,7 @@ import { icon } from './icons.js';
 import { applyAppearanceFromSettings } from './theme.js';
 import { initToast, showToast } from './ui/toast.js';
 import { closeOverlay, confirmDialog, initModalSystem, isAnyOverlayOpen, openOverlay } from './ui/modal.js';
-import { buildDashboard } from './views/dashboard.js';
+import { buildDashboard, buildExamReleaseBanner } from './views/dashboard.js';
 import { dismissExamNotice } from './exam-periods.js';
 import { loadExamTimetable } from './data.js';
 import { applyExamsToYear, getAutoSyncTargetYears } from './exam-parser.js';
@@ -91,7 +95,28 @@ const loadSimulatorView = () => lazyLoad('target', () => import('./views/simulat
 const loadSettings = () =>
   lazyLoad('settings', () => import('./settings.js'), (m) => {
     m.initSettings({
-      onSaved: () => renderAll(),
+      onSaved: async (opts = {}) => {
+        if (opts.headerOnly) {
+          renderHeader();
+          return;
+        }
+        if (opts.tabsChanged) {
+          const yr = activeYear();
+          renderSidebarNav(yr?.id);
+          renderHeader();
+          if (!APP.activeOverview && yr) {
+            const curSt = getSubtab(yr.id);
+            document.querySelectorAll(`#pane-${CSS.escape(yr.id)} > .subpane`).forEach((p) => {
+              p.classList.toggle('active', p.id === `sp-${yr.id}-${curSt}`);
+            });
+            markAllPanesDirty();
+            await renderSubpane(yr.id, curSt);
+          }
+          renderExamBanner();
+          return;
+        }
+        await renderAll();
+      },
       onOpenDataPrivacy: () => openDataPrivacyModal(),
     });
   });
@@ -154,6 +179,10 @@ const loadCommandPalette = () =>
       openSettings: async () => {
         const s = await loadSettings();
         s.openEditSettings();
+      },
+      openCustomizeTabs: async () => {
+        const s = await loadSettings();
+        s.openEditSettings({ section: 'tabs' });
       },
       openDataPrivacy: () => openDataPrivacyModal(),
       openHelp: async () => {
@@ -256,6 +285,17 @@ function renderYearsNav() {
   nav.innerHTML = rows.join('');
 }
 
+function renderExamBanner() {
+  const slot = document.getElementById('examBannerSlot');
+  if (!slot) return;
+  if (APP.activeOverview) {
+    slot.innerHTML = '';
+    return;
+  }
+  const yr = activeYear();
+  slot.innerHTML = yr ? buildExamReleaseBanner(yr) : '';
+}
+
 function renderSidebarNav(yid) {
   const nav = document.getElementById('sidebarNav');
   const yrLabel = document.getElementById('sidebarNavYearLabel');
@@ -269,16 +309,9 @@ function renderSidebarNav(yid) {
 
   nav.classList.toggle('is-dimmed', !!APP.activeOverview);
 
-  const tabs = [
-    { id: 'dashboard', iconName: 'dashboard' },
-    { id: 'timetables', iconName: 'calendarDays' },
-    { id: 'assessments', iconName: 'clipboard' },
-    { id: 'modules', iconName: 'modules' },
-    { id: 'target', iconName: 'target' },
-    { id: 'checklist', iconName: 'checklist' },
-  ];
+  const visibleTabs = TAB_METADATA.filter((t) => isTabVisible(t.id));
 
-  nav.innerHTML = tabs.map((t) => {
+  const rows = visibleTabs.map((t) => {
     const label = names[t.id] || DEFAULT_TAB_NAMES[t.id];
     const isActive = !APP.activeOverview && st === t.id;
     return `
@@ -292,11 +325,19 @@ function renderSidebarNav(yid) {
           </span>
         </button>
         <button type="button" class="icon-btn nav-edit-btn" data-action="open-tab-edit" data-key="${t.id}"
-                aria-label="Rename ${escapeHTML(label)}" title="Rename section">
+                aria-label="Edit ${escapeHTML(label)}" title="Rename or hide section">
           ${icon('edit', 12)}
         </button>
       </div>`;
-  }).join('');
+  });
+
+  rows.push(`
+    <button type="button" class="add-year-btn customise-tabs-btn" data-action="open-customize-tabs">
+      ${icon('sliders', 12)} Customise tabs
+    </button>
+  `);
+
+  nav.innerHTML = rows.join('');
 }
 
 function captureOpenCards(container) {
@@ -424,6 +465,7 @@ async function renderAll() {
   renderYearsNav();
   buildYearPaneShells();
   renderSidebarNav(APP.activeYear);
+  renderExamBanner();
   syncBackupBanner();
   await renderActiveView();
 }
@@ -431,6 +473,7 @@ async function renderAll() {
 async function refreshYearAndOverview(yid, opts = {}) {
   markAllPanesDirty();
   renderHeader();
+  renderExamBanner();
   syncBackupBanner();
   if (APP.activeOverview) {
     await renderOverviewPane();
@@ -453,6 +496,7 @@ async function switchYear(yid) {
   renderYearsNav();
   renderSidebarNav(yid);
   renderHeader();
+  renderExamBanner();
   persist({ recordEdit: false });
   closeSidebar();
 
@@ -473,6 +517,7 @@ async function switchOverview() {
   renderYearsNav();
   renderSidebarNav(APP.activeYear);
   renderHeader();
+  renderExamBanner();
   persist({ recordEdit: false });
   closeSidebar();
   await renderOverviewPane();
@@ -480,7 +525,8 @@ async function switchOverview() {
 
 async function switchSubtab(yid, st) {
   if (!getYear(yid)) return;
-  setSubtab(yid, st);
+  const targetSt = isTabVisible(st) ? st : DEFAULT_SUBTAB;
+  setSubtab(yid, targetSt);
 
   if (APP.activeOverview || APP.activeYear !== yid) {
     APP.activeOverview = false;
@@ -494,15 +540,16 @@ async function switchSubtab(yid, st) {
   }
 
   document.querySelectorAll(`#pane-${CSS.escape(yid)} > .subpane`).forEach((p) => p.classList.remove('active'));
-  const sp = document.getElementById(`sp-${yid}-${st}`);
+  const sp = document.getElementById(`sp-${yid}-${targetSt}`);
   sp?.classList.add('active');
   renderSidebarNav(yid);
   renderHeader();
+  renderExamBanner();
   persist({ recordEdit: false });
   closeSidebar();
 
   if (sp && (sp.dataset.dirty === '1' || !sp.innerHTML)) {
-    await renderSubpane(yid, st);
+    await renderSubpane(yid, targetSt);
   }
 }
 
@@ -596,25 +643,77 @@ async function deleteCurrentYear() {
 }
 
 function openTabEdit(key) {
+  const defName = DEFAULT_TAB_NAMES[key] || '';
+  const curName = APP.settings.tabNames?.[key] || defName;
   document.getElementById('te-key').value = key;
-  document.getElementById('te-name').value = APP.settings.tabNames?.[key] || DEFAULT_TAB_NAMES[key] || '';
-  openOverlay('tabEditOverlay');
+  const inp = document.getElementById('te-name');
+  if (inp) {
+    inp.value = curName;
+    inp.placeholder = defName;
+  }
+  const resetBtn = document.getElementById('tabResetNameBtn');
+  if (resetBtn) resetBtn.hidden = curName === defName;
+  const hideBtn = document.getElementById('tabHideBtn');
+  if (hideBtn) hideBtn.hidden = CORE_TAB_IDS.includes(key);
+  openOverlay('tabEditOverlay', { focusSelector: '#te-name' });
 }
 
-function saveTabEdit() {
-  const key = document.getElementById('te-key').value;
-  const name = document.getElementById('te-name').value.trim();
-  if (!name) {
-    showToast('Enter a section name.');
-    return;
-  }
+function applyTabNameLive() {
+  const key = document.getElementById('te-key')?.value;
+  if (!key || !(key in DEFAULT_TAB_NAMES)) return;
+  const raw = document.getElementById('te-name')?.value.trim() || '';
+  const defName = DEFAULT_TAB_NAMES[key];
+  const nextName = raw || defName;
+
   if (!APP.settings.tabNames) APP.settings.tabNames = { ...DEFAULT_TAB_NAMES };
-  APP.settings.tabNames[key] = name;
-  persist();
-  closeOverlay('tabEditOverlay');
+  APP.settings.tabNames[key] = nextName;
+  const resetBtn = document.getElementById('tabResetNameBtn');
+  if (resetBtn) resetBtn.hidden = nextName === defName;
+  persist({ recordEdit: false });
   renderSidebarNav(APP.activeYear);
   renderHeader();
-  showToast('Section renamed.');
+}
+
+function resetTabName() {
+  const key = document.getElementById('te-key')?.value;
+  if (!key || !(key in DEFAULT_TAB_NAMES)) return;
+  const defName = DEFAULT_TAB_NAMES[key];
+  const inp = document.getElementById('te-name');
+  if (inp) inp.value = defName;
+  applyTabNameLive();
+}
+
+async function hideEditedTab() {
+  const key = document.getElementById('te-key')?.value;
+  if (!key || CORE_TAB_IDS.includes(key)) return;
+  const label = APP.settings.tabNames?.[key] || DEFAULT_TAB_NAMES[key] || 'Tab';
+  setTabVisible(key, false);
+  persist({ recordEdit: false });
+  closeOverlay('tabEditOverlay');
+
+  const yr = activeYear();
+  renderSidebarNav(yr?.id);
+  renderHeader();
+  if (!APP.activeOverview && yr) {
+    const nextSt = getSubtab(yr.id);
+    document.querySelectorAll(`#pane-${CSS.escape(yr.id)} > .subpane`).forEach((p) => {
+      p.classList.toggle('active', p.id === `sp-${yr.id}-${nextSt}`);
+    });
+    markAllPanesDirty();
+    await renderSubpane(yr.id, nextSt);
+  }
+  renderExamBanner();
+
+  showToast(`Hidden ${label}. Restore anytime in Customise tabs.`, {
+    undoFn: async () => {
+      setTabVisible(key, true);
+      persist({ recordEdit: false });
+      renderSidebarNav(APP.activeYear);
+      markAllPanesDirty();
+      await renderActiveView();
+      showToast(`Restored ${label}.`);
+    },
+  });
 }
 
 // ── Inline Overview Weighting Editor ────────────────────────────────────────
@@ -737,7 +836,26 @@ function wireGlobalEvents() {
 
   document.getElementById('yearSaveBtn')?.addEventListener('click', saveYearEdit);
   document.getElementById('deleteYearBtn')?.addEventListener('click', deleteCurrentYear);
-  document.getElementById('tabSaveBtn')?.addEventListener('click', saveTabEdit);
+  ['ye-label', 'ye-acyr', 'ye-weighting'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        saveYearEdit();
+      }
+    });
+  });
+
+  const teNameEl = document.getElementById('te-name');
+  teNameEl?.addEventListener('input', applyTabNameLive);
+  teNameEl?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyTabNameLive();
+      closeOverlay('tabEditOverlay');
+    }
+  });
+  document.getElementById('tabResetNameBtn')?.addEventListener('click', resetTabName);
+  document.getElementById('tabHideBtn')?.addEventListener('click', hideEditedTab);
 
   // Backup reminder banner controls (lazy-loads data-privacy only on Download)
   document.getElementById('backupBannerDownloadBtn')?.addEventListener('click', async () => {
@@ -779,6 +897,10 @@ function wireGlobalEvents() {
       case 'open-settings':
         closeSidebar();
         (await loadSettings()).openEditSettings();
+        break;
+      case 'open-customize-tabs':
+        closeSidebar();
+        (await loadSettings()).openEditSettings({ section: 'tabs' });
         break;
       case 'print-transcript':
         (await loadDataPrivacy()).printTranscript();
@@ -1126,13 +1248,8 @@ async function syncOfficialExams({ targetYears = null } = {}) {
         `Found & auto-filled ${totalChanged} ${periodLabel} exam${totalChanged === 1 ? '' : 's'}${codePreview}.`,
         { duration: 4500 }
       );
-    } else if (!APP.activeOverview) {
-      // Refresh banner on Dashboard / Assessments so it shows accurate match/auto-fill status
-      const yr = activeYear();
-      const st = yr ? getSubtab(yr.id) : null;
-      if (yr && (st === 'dashboard' || st === 'assessments')) {
-        await renderSubpane(yr.id, st);
-      }
+    } else {
+      renderExamBanner();
     }
   } catch {
     // Offline or exams.json unavailable — fail silently

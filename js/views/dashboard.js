@@ -1,4 +1,4 @@
-import { APP } from '../state.js';
+import { APP, isTabVisible } from '../state.js';
 import {
   borderlineZone,
   getComponentScore,
@@ -313,10 +313,14 @@ function buildUpcomingDeadlinesCard(yr) {
     }).join('')}</div>`;
   }
 
+  const viewAllBtn = isTabVisible('assessments')
+    ? `<button type="button" class="btn btn-ghost btn-xs" data-action="goto-assessments" data-yid="${escapeHTML(yr.id)}">View all</button>`
+    : '';
+
   return `<div class="dashboard-card">
     <div class="dashboard-card-hdr">
       <div class="dashboard-card-title">${icon('calendar', 15)} Upcoming Deadlines</div>
-      <button type="button" class="btn btn-ghost btn-xs" data-action="goto-assessments" data-yid="${escapeHTML(yr.id)}">View all</button>
+      ${viewAllBtn}
     </div>
     ${body}
   </div>`;
@@ -483,7 +487,6 @@ export function buildDashboard(yr) {
     : '';
 
   return (
-    buildExamReleaseBanner(yr) +
     buildDegreeBoundaryCard(yr) +
     yearOverviewCard +
     chartCard +
