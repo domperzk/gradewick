@@ -11,9 +11,12 @@ let _activeEventContext = null;
 // ── Deterministic module colour hashing (0..7 -> CSS token classes) ─────────
 export function ttModuleKey(summary) {
   if (!summary) return 'OTHER';
-  const m = String(summary).match(/\b([A-Z]{2,4}\d{2,4})\b/i);
+  const s = String(summary);
+  const m = s.match(/\b([A-Z]{2,4}\d[A-Z0-9]{2})\b/i)
+    || s.match(/\b([A-Z]{2,4}\d[A-Z0-9]{2})[LSPW]\b/i)
+    || s.match(/\b([A-Z]{2,4}\d{2,4})\b/i);
   if (m) return m[1].toUpperCase();
-  const first = String(summary).trim().split(/\s+/)[0] || 'OTHER';
+  const first = s.trim().split(/\s+/)[0] || 'OTHER';
   return first.toUpperCase().slice(0, 8);
 }
 
@@ -27,9 +30,11 @@ export function ttColourIndex(summary) {
   return Math.abs(hash) % 8;
 }
 
-function ttEventTypeTag(summary) {
+export function ttEventTypeTag(summary) {
   if (!summary) return '';
-  const m = String(summary).match(/[A-Z]{2,4}\d{2,4}([LSPW])\s*(?:\{.*\})?$/i);
+  const s = String(summary);
+  const m = s.match(/\b[A-Z]{2,4}\d[A-Z0-9]{2}([LSPW])\b/i)
+    || s.match(/\b[A-Z]{2,4}\d{2,4}([LSPW])\b/i);
   if (!m) return '';
   const map = { L: 'Lecture', P: 'Practical', S: 'Seminar', W: 'Workshop' };
   return map[m[1].toUpperCase()] || '';
@@ -47,7 +52,7 @@ function ttUnescape(s) {
 function parseIcalDateTime(value, paramsStr = '') {
   if (!value) return { date: null, allDay: false };
   const s = value.trim();
-  const isDateOnly = /VALUE=DATE\b/i.test(paramsStr) || /^\d{8}$/.test(s);
+  const isDateOnly = /(?:^|;)VALUE="?DATE"?(?:$|;)/i.test(paramsStr) || /^\d{8}$/.test(s);
 
   if (isDateOnly) {
     const dm = s.match(/^(\d{4})(\d{2})(\d{2})/);
@@ -503,8 +508,9 @@ function buildEventBlock(yid, item, startH) {
   const colIdx = ttColourIndex(ev.summary);
   const code = ttModuleKey(ev.summary);
   const title = ev.summary
-    .replace(/^[A-Z]{2,4}\d{2,4}\s*/i, '')
-    .replace(/\s+[A-Z]{2,4}\d{2,4}[A-Z]?\s*(\{.*\})?$/, '')
+    .replace(/^[A-Z]{2,4}\d[A-Z0-9]{1,3}\s+/i, '')
+    .replace(/\s+[A-Z]{2,4}\d[A-Z0-9]{2}[LSPW]\b/i, '')
+    .replace(/\s*\{[^}]*\}\s*$/, '')
     .trim() || ev.summary;
   const typeTag = ttEventTypeTag(ev.summary);
 
@@ -960,7 +966,7 @@ function ingestIcalText(yid, text) {
   }
   APP.timetables[yid] = events.map(serialiseEvent);
   persist();
-  if (statusEl) statusEl.innerHTML = `<span style="color:var(--gn)">Imported ${events.length} timetable events locally.</span>`;
+  if (statusEl) statusEl.innerHTML = `<span style="color:var(--gn)">Added ${events.length} timetable events.</span>`;
   showToast(`Added ${events.length} timetable events.`);
   setTimeout(() => {
     closeOverlay('ttImportOverlay');
