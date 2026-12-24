@@ -137,7 +137,7 @@ function detectHeaderColumns(headerRow) {
     title: findCol(['paper title', 'exam title', 'title', /paper\s*name/, /module\s*name/]),
     slot: findCol(['slot']),
     date: findCol(['date', /exam\s*date/]),
-    time: findCol(['time', 'start time', /start/]),
+    time: findCol(['time', 'start time', 'st time', /^st\.?\s*time$/, /^start(?:\s+time)?$/, /^(?!.*reading).*time$/]),
     duration: findCol(['duration', 'length', /dur/]),
     readingTime: findCol(['reading time', /reading/]),
     location: findCol(['room/platform', 'room', 'venue', 'location', 'platform', /room|venue|location/]),
@@ -236,7 +236,11 @@ export function parseExamTableRows(rows, { includeResits = false, periodStart = 
     if (!examsByCode[rawCode]) examsByCode[rawCode] = [];
     // Deduplicate identical paperCode + date + time entries
     const dup = examsByCode[rawCode].some(
-      (existing) => existing.paperCode && existing.paperCode === entry.paperCode && existing.date === entry.date
+      (existing) =>
+        existing.paperCode &&
+        existing.paperCode === entry.paperCode &&
+        existing.date === entry.date &&
+        existing.time === entry.time
     );
     if (!dup) {
       examsByCode[rawCode].push(entry);
@@ -368,70 +372,360 @@ export function lookupExamPapers(examsMap, moduleCode) {
   return [];
 }
 
+const STOP_TOKENS = new Set([
+  'exam', 'examination', 'paper', 'centrally', 'timetabled', 'written',
+  'campus', 'person', 'online', 'the', 'and', 'for', 'with',
+]);
+
+const PERIOD_BUCKETS = [
+  { key: 'dec', re: /\b(?:december|dec)\b/i },
+  { key: 'jan', re: /\b(?:january|jan)\b/i },
+  { key: 'mar', re: /\b(?:march|mar)\b/i },
+  { key: 'apr', re: /\b(?:april|apr)\b/i },
+  { key: 'summer', re: /\b(?:summer|may|june|jun)\b/i },
+  { key: 'resit', re: /\b(?:resit|reassessment|august|aug|september|sep)\b/i },
+];
+
+function detectTextPeriodKey(text) {
+  const s = String(text || '');
+  if (!s) return '';
+  for (const b of PERIOD_BUCKETS) {
+    if (b.re.test(s)) return b.key;
+  }
+  return '';
+}
+
+function detectDatePeriodKey(isoDate) {
+  const m = String(isoDate || '').match(/^\d{4}-(\d{2})-\d{2}$/);
+  if (!m) return '';
+  const mo = parseInt(m[1], 10);
+  if (mo === 12) return 'dec';
+  if (mo === 1) return 'jan';
+  if (mo === 3) return 'mar';
+  if (mo === 4) return 'apr';
+  if (mo === 5 || mo === 6 || mo === 7) return 'summer';
+  if (mo === 8 || mo === 9) return 'resit';
+  return '';
+}
+
+function detectPaperPeriodKey(paper, fallbackPeriod = '') {
+  return (
+    detectTextPeriodKey(paper?.title) ||
+    detectDatePeriodKey(paper?.date) ||
+    detectTextPeriodKey(fallbackPeriod)
+  );
+}
+
+function isMidYearPaper(paper, periodKey) {
+  if (periodKey === 'dec' || periodKey === 'jan' || periodKey === 'mar') return true;
+  return /\bpart\s*(?:i|1)\b/i.test(paper?.title || '');
+}
+
+function isVisitingOnlyPaper(paper) {
+  return /\bvisiting\s+(?:students?\s+)?only\b/i.test(paper?.title || '');
+}
+
+function isComponentGraded(comp, marks) {
+  if (marks && comp?.id in marks) {
+    const v = marks[comp.id];
+    if (v !== '' && v !== null && v !== undefined && Number.isFinite(parseFloat(v))) return true;
+  }
+  if (Array.isArray(comp?.subItems) && comp.subItems.some((si) => {
+    const v = si?.mark;
+    return v !== '' && v !== null && v !== undefined && Number.isFinite(parseFloat(v));
+  })) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Derive the Warwick academic year string (e.g. "2026/27") from a bundled exam timetable payload.
+ */
+export function inferAcademicYearFromExams(examsDataOrMap) {
+  const examsMap = examsDataOrMap?.exams && typeof examsDataOrMap.exams === 'object'
+    ? examsDataOrMap.exams
+    : examsDataOrMap;
+  if (!examsMap || typeof examsMap !== 'object') return '';
+
+  const counts = new Map();
+  for (const list of Object.values(examsMap)) {
+    if (!Array.isArray(list)) continue;
+    for (const p of list) {
+      const m = String(p?.date || '').match(/^(\d{4})-(\d{2})-\d{2}$/);
+      if (!m) continue;
+      const y = parseInt(m[1], 10);
+      const mo = parseInt(m[2], 10);
+      const startYr = mo >= 8 ? y : y - 1;
+      const acyr = `${startYr}/${String(startYr + 1).slice(-2)}`;
+      counts.set(acyr, (counts.get(acyr) || 0) + 1);
+    }
+  }
+  let best = '';
+  let bestCnt = 0;
+  for (const [acyr, cnt] of counts.entries()) {
+    if (cnt > bestCnt) {
+      best = acyr;
+      bestCnt = cnt;
+    }
+  }
+  return best;
+}
+
+function parseAcyrStartYear(acyr) {
+  const m = String(acyr || '').trim().match(/^(\d{4})\s*[/–-]\s*(\d{2,4})$/);
+  return m ? parseInt(m[1], 10) : null;
+}
+
+/**
+ * Choose which years in APP.years should be auto-synced with a bundled official timetable.
+ * Syncs years matching the timetable's academic year (or blank acyr), avoiding past/future degree years.
+ * If no year matches the bundle's academic year, falls back to the active year unless it is strictly in the past.
+ */
+export function getAutoSyncTargetYears(years, activeYearId, examsData) {
+  if (!Array.isArray(years) || !years.length) return [];
+  const bundleAcyr = inferAcademicYearFromExams(examsData);
+  const bundleStart = parseAcyrStartYear(bundleAcyr);
+  if (!bundleStart) return years;
+
+  const exactMatches = years.filter((yr) => {
+    const start = parseAcyrStartYear(yr?.acyr);
+    return start === null || start === bundleStart;
+  });
+  if (exactMatches.length) return exactMatches;
+
+  const active = years.find((y) => y.id === activeYearId) || years[0];
+  const activeStart = parseAcyrStartYear(active?.acyr);
+  if (active && (activeStart === null || activeStart >= bundleStart)) {
+    return [active];
+  }
+  return [];
+}
+
+function planModuleExamMatches(mod, papers, yrMarks, { mode = 'manual', period = '', periodId = '' } = {}) {
+  const examComps = (mod.components || []).filter(
+    (c) => c.category === 'Exam' || /\bexam(?:ination)?\b/i.test(c.name || '')
+  );
+  if (!examComps.length || !papers.length) return [];
+
+  const candidates = [];
+
+  examComps.forEach((comp, compIdx) => {
+    const compPeriodKey = detectTextPeriodKey(comp.name);
+    const compDatePeriodKey = detectDatePeriodKey(comp.date);
+    const compTokens = cleanText(comp.name)
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length >= 3 && !STOP_TOKENS.has(t));
+    const compWantsVisiting = /\bvisiting\b/i.test(comp.name || '');
+    const compGraded = isComponentGraded(comp, yrMarks);
+
+    papers.forEach((paper, paperIdx) => {
+      const paperPeriodKey = detectPaperPeriodKey(paper, period);
+
+      // Never cross-assign conflicting named periods (e.g. January paper onto "Summer Exam", or Summer onto "Examination – January")
+      if (compPeriodKey && paperPeriodKey && compPeriodKey !== paperPeriodKey) {
+        return;
+      }
+
+      let score = 0;
+
+      // Strong affinity if component already tracks this exact paper/period
+      if (comp.examPaperCode && paper.paperCode && comp.examPaperCode === paper.paperCode) {
+        score += 50;
+      } else if (comp.examPeriodId && periodId && comp.examPeriodId === periodId && (!comp.date || comp.date === paper.date)) {
+        score += 40;
+      } else if (comp.date && paper.date && comp.date === paper.date) {
+        score += 30;
+      }
+
+      // Period keyword match (e.g. "Examination – January" <-> January paper)
+      if (compPeriodKey && paperPeriodKey && compPeriodKey === paperPeriodKey) {
+        score += 20;
+      }
+
+      // General title/code keyword overlap (e.g. "Writing", "Translation", "Part I")
+      const pLow = `${paper.title || ''} ${paper.paperCode || ''}`.toLowerCase();
+      for (const tok of compTokens) {
+        if (pLow.includes(tok)) score += 6;
+      }
+
+      // Deprioritise visiting-students-only papers when a regular paper exists
+      if (isVisitingOnlyPaper(paper) && !compWantsVisiting) {
+        score -= 10;
+      }
+
+      // Avoid overwriting a component already dated for a different exam period
+      if (comp.date && paper.date && comp.date !== paper.date) {
+        if (compDatePeriodKey && paperPeriodKey && compDatePeriodKey !== paperPeriodKey) {
+          if (mode === 'auto') return;
+          score -= 25;
+        }
+      }
+
+      // Weight tie-breaker when a module has more exam components than papers in this period
+      // (e.g. CX136-30 has 75% Summer + 25% Jan Part I; Jan should pick 25%, Summer should pick 75%)
+      if (examComps.length > papers.length) {
+        const w = Number(comp.weight) || 0;
+        if (isMidYearPaper(paper, paperPeriodKey)) {
+          score -= w / 1000;
+        } else if (paperPeriodKey === 'summer') {
+          score += w / 1000;
+        }
+      }
+
+      // Deterministic tie-breaker
+      score -= compIdx * 0.0001 + paperIdx * 0.00001;
+
+      candidates.push({ comp, paper, compIdx, paperIdx, score, compGraded });
+    });
+  });
+
+  candidates.sort((a, b) => b.score - a.score);
+
+  const usedComps = new Set();
+  const usedPapers = new Set();
+  const chosen = [];
+
+  for (const cand of candidates) {
+    if (usedComps.has(cand.compIdx) || usedPapers.has(cand.paperIdx)) continue;
+    usedComps.add(cand.compIdx);
+    usedPapers.add(cand.paperIdx);
+    chosen.push(cand);
+  }
+
+  return chosen;
+}
+
+function canAutoUpdateComponent(comp, paper, { periodId = '', compGraded = false } = {}) {
+  if (compGraded) return { allowed: false, fillMissingOnly: false };
+  if (comp.examSource === 'manual' || comp.examSource === 'imported') {
+    return { allowed: false, fillMissingOnly: false };
+  }
+  if (!comp.date) {
+    return { allowed: true, fillMissingOnly: false };
+  }
+  if (comp.examSource === 'official' && (!periodId || !comp.examPeriodId || comp.examPeriodId === periodId)) {
+    return { allowed: true, fillMissingOnly: false };
+  }
+  // Legacy upgrade: component was auto-filled before examSource existed (same exact date, missing time/duration/venue)
+  if (!comp.examSource && paper.date && comp.date === paper.date) {
+    return { allowed: true, fillMissingOnly: true };
+  }
+  return { allowed: false, fillMissingOnly: false };
+}
+
+/**
+ * Inspect how a Gradewick academic year matches a bundled official timetable without mutating state.
+ */
+export function inspectYearOfficialExams(yr, examsData) {
+  const empty = { totalMatched: 0, filledCount: 0, pendingCount: 0, matchedCodes: [] };
+  if (!yr || !Array.isArray(yr.modules) || !examsData?.exams) return empty;
+
+  const period = examsData.period || '';
+  const periodId = examsData.periodId || '';
+  let totalMatched = 0;
+  let filledCount = 0;
+  let pendingCount = 0;
+  const matchedCodes = [];
+
+  for (const mod of yr.modules) {
+    const papers = lookupExamPapers(examsData.exams, mod.code);
+    if (!papers.length) continue;
+
+    const pairs = planModuleExamMatches(mod, papers, yr.marks, { mode: 'auto', period, periodId });
+    if (!pairs.length) continue;
+
+    let modMatched = false;
+    for (const { comp, paper, compGraded } of pairs) {
+      totalMatched++;
+      modMatched = true;
+      const sameDate = !!(comp.date && paper.date && comp.date === paper.date);
+      const missingStartTime = sameDate && !comp.time && !!paper.time;
+      if (sameDate && !missingStartTime) {
+        filledCount++;
+      } else {
+        const policy = canAutoUpdateComponent(comp, paper, { periodId, compGraded });
+        if (policy.allowed) pendingCount++;
+        else if (comp.date) filledCount++;
+      }
+    }
+    if (modMatched) matchedCodes.push(mod.code);
+  }
+
+  return { totalMatched, filledCount, pendingCount, matchedCodes };
+}
+
 /**
  * Apply parsed exam papers to a Gradewick academic year's modules.
- * Smartly matches multi-paper modules to separate exam components by title keywords or order.
+ * Uses global 1-to-1 scoring so a single paper never stamps multiple exam components,
+ * respects period keywords (e.g. January vs Summer), and preserves user edits in auto mode.
  */
-export function applyExamsToYear(yr, examsMap) {
+export function applyExamsToYear(yr, examsMap, options = {}) {
+  const {
+    mode = 'manual',
+    source = mode === 'auto' ? 'official' : 'imported',
+    period = '',
+    periodId = '',
+  } = options || {};
+
   if (!yr || !Array.isArray(yr.modules) || !examsMap) {
-    return { matchedComponents: 0, matchedModules: 0, details: [] };
+    return { matchedComponents: 0, matchedModules: 0, changedComponents: 0, alreadyMatchedComponents: 0, details: [] };
   }
 
   let matchedComponents = 0;
   let matchedModules = 0;
+  let changedComponents = 0;
+  let alreadyMatchedComponents = 0;
   const details = [];
 
   for (const mod of yr.modules) {
     const papers = lookupExamPapers(examsMap, mod.code);
     if (!papers.length) continue;
 
-    const examComps = (mod.components || []).filter(
-      (c) => c.category === 'Exam' || /\bexam(?:ination)?\b/i.test(c.name || '')
-    );
-    if (!examComps.length) continue;
+    const pairs = planModuleExamMatches(mod, papers, yr.marks, { mode, period, periodId });
+    if (!pairs.length) continue;
 
     let modHadMatch = false;
-    const usedPaperIndices = new Set();
 
-    examComps.forEach((comp, compIdx) => {
-      let chosenIdx = -1;
+    for (const { comp, paper, compGraded } of pairs) {
+      let fillMissingOnly = false;
+      if (mode === 'auto') {
+        const policy = canAutoUpdateComponent(comp, paper, { periodId, compGraded });
+        if (!policy.allowed) {
+          if (comp.date && paper.date && comp.date === paper.date) alreadyMatchedComponents++;
+          continue;
+        }
+        fillMissingOnly = policy.fillMissingOnly;
+      }
 
-      if (papers.length === 1) {
-        chosenIdx = 0;
-      } else {
-        // Try keyword overlap between component name and paper title (e.g. Writing / Translation / Paper 1)
-        const compTokens = cleanText(comp.name)
-          .toLowerCase()
-          .split(/[^a-z0-9]+/)
-          .filter((t) => t.length >= 3 && !['exam', 'examination', 'paper', 'summer', 'centrally', 'timetabled', 'written'].includes(t));
+      let changed = false;
+      const applyField = (key, val) => {
+        if (!val) return;
+        if (fillMissingOnly && comp[key]) return;
+        if (comp[key] !== val) {
+          comp[key] = val;
+          changed = true;
+        }
+      };
 
-        let bestScore = 0;
-        papers.forEach((p, pIdx) => {
-          if (usedPaperIndices.has(pIdx)) return;
-          const pLow = `${p.title || ''} ${p.paperCode || ''}`.toLowerCase();
-          const score = compTokens.reduce((s, tok) => s + (pLow.includes(tok) ? 1 : 0), 0);
-          if (score > bestScore) {
-            bestScore = score;
-            chosenIdx = pIdx;
-          }
-        });
+      applyField('date', paper.date);
+      applyField('time', paper.time);
+      applyField('duration', paper.duration);
+      applyField('readingTime', paper.readingTime);
+      applyField('location', paper.location);
+      if (paper.seat) applyField('seat', paper.seat);
 
-        if (chosenIdx === -1) {
-          chosenIdx = papers.findIndex((_, pIdx) => !usedPaperIndices.has(pIdx));
-          if (chosenIdx === -1) chosenIdx = Math.min(compIdx, papers.length - 1);
+      if (source) {
+        if (comp.examSource !== source) comp.examSource = source;
+        if (source === 'official') {
+          if (periodId) comp.examPeriodId = periodId;
+          if (paper.paperCode) comp.examPaperCode = paper.paperCode;
         }
       }
 
-      const paper = papers[chosenIdx];
-      if (!paper) return;
-      usedPaperIndices.add(chosenIdx);
-
-      if (paper.date) comp.date = paper.date;
-      if (paper.time) comp.time = paper.time;
-      if (paper.duration) comp.duration = paper.duration;
-      if (paper.readingTime) comp.readingTime = paper.readingTime;
-      if (paper.location) comp.location = paper.location;
-      if (paper.seat) comp.seat = paper.seat;
+      if (changed) changedComponents++;
+      else alreadyMatchedComponents++;
 
       matchedComponents++;
       modHadMatch = true;
@@ -442,11 +736,12 @@ export function applyExamsToYear(yr, examsMap) {
         date: paper.date,
         time: paper.time,
         location: paper.location,
+        changed,
       });
-    });
+    }
 
     if (modHadMatch) matchedModules++;
   }
 
-  return { matchedComponents, matchedModules, details };
+  return { matchedComponents, matchedModules, changedComponents, alreadyMatchedComponents, details };
 }

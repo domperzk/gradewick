@@ -19,33 +19,94 @@ import {
 } from '../calculations.js';
 import { catBadgeHtml, daysUntilDate, escapeHTML, fmtDate, parseDate, roundMark } from '../utils.js';
 import { icon } from '../icons.js';
-import { WARWICK_EXAM_TIMETABLES_URL, getActiveExamNotification } from '../exam-periods.js';
+import { WARWICK_EXAM_TIMETABLES_URL, getActiveExamNotification, getDismissedExamNotices } from '../exam-periods.js';
+import { getCachedExamTimetable } from '../data.js';
+import { inspectYearOfficialExams } from '../exam-parser.js';
+
+function formatMatchedCodes(codes) {
+  if (!codes.length) return '';
+  if (codes.length <= 4) return codes.join(', ');
+  return `${codes.slice(0, 4).join(', ')} +${codes.length - 4} more`;
+}
 
 export function buildExamReleaseBanner(yr) {
   const notice = getActiveExamNotification();
-  if (!notice) return '';
+  const bundle = getCachedExamTimetable();
+  const hasBundle = !!(bundle?.exams && Object.keys(bundle.exams).length > 0);
+  const dismissed = new Set(getDismissedExamNotices());
+
+  const bundlePeriodId = bundle?.periodId || '';
+  const bundleDismissed = bundlePeriodId ? dismissed.has(bundlePeriodId) : false;
+
+  if (!notice && (!hasBundle || bundleDismissed)) return '';
+
+  const periodId = notice?.period?.id || bundlePeriodId;
+  const periodLabel = bundle?.period || notice?.period?.label || 'Warwick Exam';
+  const sameBundlePeriod =
+    hasBundle &&
+    (!notice ||
+      bundlePeriodId === notice.period.id ||
+      String(bundle.period || '').toLowerCase() === String(notice.period.label || '').toLowerCase());
+
+  const syncInfo = sameBundlePeriod && yr ? inspectYearOfficialExams(yr, bundle) : null;
+
+  let kicker = 'Warwick Exam Timetable Notice';
+  let headline = notice?.headline || `${periodLabel} exam timetable available`;
+  let detail = notice?.detail || 'Check your exam dates and verify exact room splits & seat numbers on your personalised Warwick timetable.';
+  let primaryActionHtml = `
+    <button type="button" class="btn btn-primary btn-xs" data-action="open-exam-import-from-banner" data-yid="${escapeHTML(yr?.id || '')}">
+      ${icon('upload', 12)} Import exam dates
+    </button>`;
+
+  if (syncInfo && syncInfo.pendingCount > 0) {
+    const n = syncInfo.pendingCount;
+    const codesTxt = formatMatchedCodes(syncInfo.matchedCodes);
+    kicker = `Warwick Exam Timetable · ${n} match${n === 1 ? '' : 'es'} found`;
+    headline = `Found ${n} matching ${periodLabel} exam${n === 1 ? '' : 's'} for ${yr.label}`;
+    detail = `${codesTxt} — auto-fill official dates, start times, and venues into Assessments, then verify your seat number on your personalised timetable.`;
+    primaryActionHtml = `
+      <button type="button" class="btn btn-primary btn-xs" data-action="autofill-official-exams" data-yid="${escapeHTML(yr?.id || '')}">
+        ${icon('calendar', 12)} Auto-fill ${n} exam${n === 1 ? '' : 's'}
+      </button>
+      <button type="button" class="btn btn-ghost btn-xs" data-action="open-exam-import-from-banner" data-yid="${escapeHTML(yr?.id || '')}">
+        ${icon('upload', 12)} Import / paste
+      </button>`;
+  } else if (syncInfo && syncInfo.filledCount > 0) {
+    const n = syncInfo.filledCount;
+    const codesTxt = formatMatchedCodes(syncInfo.matchedCodes);
+    kicker = 'Warwick Exam Timetable · Auto-filled';
+    headline = `Found & auto-filled ${n} ${periodLabel} exam${n === 1 ? '' : 's'} (${codesTxt})`;
+    detail = `Official dates, start times, and venues are synced in Assessments. Always verify exact hall splits and seat numbers on your personalised Warwick timetable.`;
+    primaryActionHtml = `
+      <button type="button" class="btn btn-primary btn-xs" data-action="open-exam-import-from-banner" data-yid="${escapeHTML(yr?.id || '')}">
+        ${icon('upload', 12)} Add seat / import
+      </button>`;
+  } else if (sameBundlePeriod && yr?.modules?.length && notice) {
+    detail = `None of your ${yr.label} modules have centrally timetabled ${periodLabel} exams. ${notice.detail}`;
+  } else if (!notice) {
+    return '';
+  }
+
   return `
     <div class="exam-release-banner" role="status">
       <div class="exam-release-main">
         <div class="exam-release-kicker">
           ${icon('calendar', 13)}
-          <span>Warwick Exam Timetable Notice</span>
+          <span>${escapeHTML(kicker)}</span>
         </div>
-        <div class="exam-release-title">${escapeHTML(notice.headline)}</div>
-        <div class="exam-release-sub">${escapeHTML(notice.detail)}</div>
+        <div class="exam-release-title">${escapeHTML(headline)}</div>
+        <div class="exam-release-sub">${escapeHTML(detail)}</div>
       </div>
       <div class="exam-release-actions">
-        <button type="button" class="btn btn-primary btn-xs" data-action="open-exam-import-from-banner" data-yid="${escapeHTML(yr?.id || '')}">
-          ${icon('upload', 12)} Import exam dates
-        </button>
+        ${primaryActionHtml}
         <button type="button" class="btn btn-ghost btn-xs" data-action="open-exam-schedule" data-yid="${escapeHTML(yr?.id || '')}">
           2026/27 dates
         </button>
         <a href="${escapeHTML(WARWICK_EXAM_TIMETABLES_URL)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs">
           Warwick ${icon('externalLink', 11)}
         </a>
-        <button type="button" class="icon-btn exam-release-dismiss" aria-label="Dismiss ${escapeHTML(notice.period.label)} exam notice" title="Dismiss for this exam period"
-                data-action="dismiss-exam-notice" data-period-id="${escapeHTML(notice.period.id)}">
+        <button type="button" class="icon-btn exam-release-dismiss" aria-label="Dismiss ${escapeHTML(periodLabel)} exam notice" title="Dismiss for this exam period"
+                data-action="dismiss-exam-notice" data-period-id="${escapeHTML(periodId)}">
           ${icon('x', 13)}
         </button>
       </div>

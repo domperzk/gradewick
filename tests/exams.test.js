@@ -9,6 +9,9 @@ import { execFileSync } from 'node:child_process';
 import { excelSerialToString, parseCsvRows, parseXlsxBuffer } from '../js/xlsx-lite.js';
 import {
   applyExamsToYear,
+  getAutoSyncTargetYears,
+  inferAcademicYearFromExams,
+  inspectYearOfficialExams,
   normaliseExamDate,
   normaliseExamDuration,
   normaliseExamTime,
@@ -342,4 +345,173 @@ test('scripts/parse-timetable.mjs CLI parses a .xlsx file cleanly into JSON via 
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('parseExamTableRows detects Warwick "St Time" header without colliding with "Reading Time"', () => {
+  const rows = [
+    ['JANUARY 2027 EXAMINATION TIMETABLE'],
+    ['Module Code', 'Paper Code', 'Paper Title', 'Slot', 'Date', 'St Time', 'Duration', 'Reading Time', 'Room'],
+    ['CS130-15', 'CS1301', 'Discrete Mathematics for Computer Scientists (January)', '006', '13/01/2027', '14:00', '01:00', '', 'Junction Hall 1'],
+    ['ST118-15', 'ST1180', 'Probability 1', '003', '12/01/2027', '09:30', '02:00', 'Y', 'Junction Hall 1/Junction Hall 2'],
+  ];
+  const parsed = parseExamTableRows(rows);
+  assert.equal(parsed.exams['CS130-15'][0].time, '14:00');
+  assert.equal(parsed.exams['CS130-15'][0].duration, '1h 0m');
+  assert.equal(parsed.exams['ST118-15'][0].time, '09:30');
+  assert.equal(parsed.exams['ST118-15'][0].readingTime, '20 mins');
+});
+
+test('single-paper modules with 2 exam components only stamp the matching exam (CS130, CX136, PX153, IB207)', () => {
+  const janExams = {
+    'CS130-15': [{ paperCode: 'CS1301', title: 'Discrete Mathematics for Computer Scientists (January)', date: '2027-01-13', time: '14:00', duration: '1h 0m', readingTime: '', location: 'Junction Hall 1' }],
+    'CX136-30': [{ paperCode: 'CX136Z', title: 'Latin Literary Texts (Part I - January)', date: '2027-01-14', time: '09:30', duration: '1h 0m', readingTime: '', location: 'Junction Hall 2' }],
+    'PX153-20': [{ paperCode: 'PX1531', title: 'Mathematics for Physicists (January)', date: '2027-01-15', time: '14:00', duration: '2h 0m', readingTime: '', location: 'Junction Hall 1' }],
+    'IB207-10': [
+      { paperCode: 'IB2072', title: 'Mathematical Programming 2 (visiting students only)', date: '2027-01-15', time: '09:30', duration: '1h 30m', readingTime: '', location: 'WAS Online Platform' },
+      { paperCode: 'IB2071', title: 'Mathematical Programming 2', date: '2027-01-15', time: '09:30', duration: '1h 30m', readingTime: '', location: 'Junction Hall 1' },
+    ],
+  };
+
+  const yr = {
+    id: 'y1',
+    label: 'Year 1',
+    acyr: '2026/27',
+    marks: {},
+    modules: [
+      {
+        id: 'm-cs',
+        code: 'CS130-15',
+        name: 'Mathematics for Computer Scientists I',
+        cats: 15,
+        components: [
+          { id: 'cs-jan', name: 'Examination – January', category: 'Exam', weight: 10 },
+          { id: 'cs-sum', name: 'In-person Examination', category: 'Exam', weight: 80 },
+        ],
+      },
+      {
+        id: 'm-cx',
+        code: 'CX136-30',
+        name: 'Latin Literary Texts',
+        cats: 30,
+        components: [
+          { id: 'cx-75', name: 'Centrally-timetabled examination (On-campus)', category: 'Exam', weight: 75 },
+          { id: 'cx-25', name: 'Centrally-timetabled examination (On-campus)', category: 'Exam', weight: 25 },
+        ],
+      },
+      {
+        id: 'm-px',
+        code: 'PX153-20',
+        name: 'Mathematics for Physicists',
+        cats: 20,
+        components: [
+          { id: 'px-1', name: 'Centrally-timetabled examination (On-campus)', category: 'Exam', weight: 42 },
+          { id: 'px-2', name: 'Centrally-timetabled examination (On-campus)', category: 'Exam', weight: 43 },
+        ],
+      },
+      {
+        id: 'm-ib',
+        code: 'IB207-10',
+        name: 'Mathematical Programming 2',
+        cats: 10,
+        components: [
+          { id: 'ib-1', name: 'Centrally-timetabled examination (On-campus)', category: 'Exam', weight: 100 },
+        ],
+      },
+    ],
+  };
+
+  const janRes = applyExamsToYear(yr, janExams, { mode: 'auto', source: 'official', period: 'January 2027', periodId: 'jan-2027' });
+  assert.equal(janRes.matchedComponents, 4);
+  assert.equal(janRes.changedComponents, 4);
+
+  // CS130-15: only January component filled, 80% Summer exam untouched
+  assert.equal(yr.modules[0].components[0].date, '2027-01-13');
+  assert.equal(yr.modules[0].components[0].time, '14:00');
+  assert.equal(yr.modules[0].components[1].date, undefined);
+
+  // CX136-30: 25% Part I filled, 75% Summer exam untouched
+  assert.equal(yr.modules[1].components[0].date, undefined);
+  assert.equal(yr.modules[1].components[1].date, '2027-01-14');
+
+  // PX153-20: only ONE component filled, second left untouched for Summer
+  const pxDated = yr.modules[2].components.filter((c) => !!c.date);
+  assert.equal(pxDated.length, 1);
+  assert.equal(pxDated[0].date, '2027-01-15');
+
+  // IB207-10: prefers standard paper over visiting-students-only even if listed second
+  assert.equal(yr.modules[3].components[0].location, 'Junction Hall 1');
+
+  // Later when Summer 2027 drops, it fills the remaining Summer components without clobbering January!
+  const summerExams = {
+    'CS130-15': [{ paperCode: 'CS1300', title: 'Discrete Mathematics for Computer Scientists', date: '2027-05-25', time: '09:30', duration: '2h 0m', readingTime: '', location: 'Sports Hub' }],
+    'CX136-30': [{ paperCode: 'CX1360', title: 'Latin Literary Texts (Part II)', date: '2027-06-02', time: '14:00', duration: '3h 0m', readingTime: '', location: 'Rootes' }],
+  };
+  const sumRes = applyExamsToYear(yr, summerExams, { mode: 'auto', source: 'official', period: 'Summer 2027', periodId: 'summer-2027' });
+  assert.equal(sumRes.changedComponents, 2);
+  assert.equal(yr.modules[0].components[0].date, '2027-01-13'); // January preserved
+  assert.equal(yr.modules[0].components[1].date, '2027-05-25'); // Summer filled
+  assert.equal(yr.modules[1].components[0].date, '2027-06-02'); // 75% Summer filled
+  assert.equal(yr.modules[1].components[1].date, '2027-01-14'); // 25% January preserved
+});
+
+test('auto-sync preserves manual edits, graded components, seats, and targets only matching academic years', () => {
+  const bundle = {
+    period: 'January 2027',
+    periodId: 'jan-2027',
+    exams: {
+      'MA140-10': [{ paperCode: 'MA1400', title: 'Mathematical Analysis 1', date: '2027-01-11', time: '09:30', duration: '2h 0m', readingTime: '', location: 'Junction Hall 2' }],
+      'ST118-15': [{ paperCode: 'ST1180', title: 'Probability 1', date: '2027-01-12', time: '09:30', duration: '2h 0m', readingTime: '20 mins', location: 'Junction Hall 1' }],
+      'IB114-15': [{ paperCode: 'IB1140', title: 'Financial Management', date: '2027-01-12', time: '14:00', duration: '2h 0m', readingTime: '', location: 'Junction Hall 1' }],
+    },
+  };
+
+  assert.equal(inferAcademicYearFromExams(bundle), '2026/27');
+
+  const years = [
+    { id: 'y0', label: 'Year 1', acyr: '2025/26', modules: [], marks: {} },
+    { id: 'y1', label: 'Year 2', acyr: '2026/27', modules: [], marks: {} },
+    { id: 'y2', label: 'Year 3', acyr: '2027/28', modules: [], marks: {} },
+  ];
+  assert.deepEqual(getAutoSyncTargetYears(years, 'y1', bundle).map((y) => y.id), ['y1']);
+
+  const yr = {
+    id: 'y1',
+    label: 'Year 1',
+    acyr: '2026/27',
+    marks: { 'st-ex': 74 }, // already graded
+    modules: [
+      {
+        id: 'm1',
+        code: 'MA140-10',
+        name: 'Mathematical Analysis 1',
+        components: [{ id: 'ma-ex', name: 'Exam', category: 'Exam', weight: 85, date: '2027-01-11', time: '', seat: 'A14' }], // legacy auto-fill missing time + user seat
+      },
+      {
+        id: 'm2',
+        code: 'ST118-15',
+        name: 'Probability 1',
+        components: [{ id: 'st-ex', name: 'Exam', category: 'Exam', weight: 80 }], // graded -> skip
+      },
+      {
+        id: 'm3',
+        code: 'IB114-15',
+        name: 'Financial Management',
+        components: [{ id: 'ib-ex', name: 'Exam', category: 'Exam', weight: 90, date: '2027-01-20', examSource: 'manual' }], // manual -> skip
+      },
+    ],
+  };
+
+  const before = inspectYearOfficialExams(yr, bundle);
+  assert.equal(before.pendingCount, 1); // MA140-10 missing start time
+
+  const res = applyExamsToYear(yr, bundle.exams, { mode: 'auto', source: 'official', period: bundle.period, periodId: bundle.periodId });
+  assert.equal(res.changedComponents, 1);
+  assert.equal(yr.modules[0].components[0].time, '09:30'); // filled missing time
+  assert.equal(yr.modules[0].components[0].seat, 'A14'); // preserved user seat
+  assert.equal(yr.modules[1].components[0].date, undefined); // graded untouched
+  assert.equal(yr.modules[2].components[0].date, '2027-01-20'); // manual edit untouched
+
+  const after = inspectYearOfficialExams(yr, bundle);
+  assert.equal(after.pendingCount, 0);
+  assert.equal(after.filledCount, 2); // MA140-10 (official) + IB114-15 (manual date)
 });

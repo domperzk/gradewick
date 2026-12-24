@@ -21,6 +21,8 @@ import { initToast, showToast } from './ui/toast.js';
 import { closeOverlay, confirmDialog, initModalSystem, isAnyOverlayOpen, openOverlay } from './ui/modal.js';
 import { buildDashboard } from './views/dashboard.js';
 import { dismissExamNotice } from './exam-periods.js';
+import { loadExamTimetable } from './data.js';
+import { applyExamsToYear, getAutoSyncTargetYears } from './exam-parser.js';
 
 let _yeEditId = null;
 
@@ -96,7 +98,12 @@ const loadSettings = () =>
 
 const loadDataPrivacy = () =>
   lazyLoad('dataPrivacy', () => import('./data-privacy.js'), (m) => {
-    m.initDataPrivacy({ onDataChanged: () => renderAll() });
+    m.initDataPrivacy({
+      onDataChanged: async () => {
+        await renderAll();
+        await syncOfficialExams();
+      },
+    });
   });
 
 const loadSupportHelp = () =>
@@ -107,9 +114,10 @@ const loadSupportHelp = () =>
 const loadOnboarding = () =>
   lazyLoad('onboarding', () => import('./onboarding.js'), (m) => {
     m.initOnboarding({
-      onComplete: () => {
+      onComplete: async () => {
         applyAppearanceFromSettings(APP.settings);
-        renderAll();
+        await renderAll();
+        await syncOfficialExams();
       },
     });
   });
@@ -875,6 +883,11 @@ function wireGlobalEvents() {
         (await loadAssessmentsView()).openExamImport(yid);
         break;
       }
+      case 'autofill-official-exams': {
+        const yid = el.dataset.yid || APP.activeYear;
+        await (await loadAssessmentsView()).autoFillOfficialExamsForYear(yid, { fromModal: false });
+        break;
+      }
       case 'open-exam-schedule':
         (await loadAssessmentsView()).openExamSchedule(el.dataset.yid || APP.activeYear);
         break;
@@ -1074,6 +1087,58 @@ function wireGlobalEvents() {
   });
 }
 
+// ── Automatic Official Exam Timetable Sync ──────────────────────────────────
+async function syncOfficialExams({ targetYears = null } = {}) {
+  try {
+    const data = await loadExamTimetable();
+    if (!data?.exams || !Object.keys(data.exams).length) return;
+
+    const yearsToSync = Array.isArray(targetYears)
+      ? targetYears
+      : getAutoSyncTargetYears(APP.years, APP.activeYear, data);
+
+    let totalChanged = 0;
+    const matchedCodes = [];
+
+    for (const yr of yearsToSync) {
+      const res = applyExamsToYear(yr, data.exams, {
+        mode: 'auto',
+        source: 'official',
+        period: data.period || '',
+        periodId: data.periodId || '',
+      });
+      if (res.changedComponents > 0) {
+        totalChanged += res.changedComponents;
+        for (const d of res.details) {
+          if (d.changed && d.moduleCode && !matchedCodes.includes(d.moduleCode)) {
+            matchedCodes.push(d.moduleCode);
+          }
+        }
+      }
+    }
+
+    if (totalChanged > 0) {
+      persist({ recordEdit: false });
+      await refreshYearAndOverview(APP.activeYear);
+      const periodLabel = data.period || 'Warwick';
+      const codePreview = matchedCodes.length && matchedCodes.length <= 3 ? ` (${matchedCodes.join(', ')})` : '';
+      showToast(
+        `Found & auto-filled ${totalChanged} ${periodLabel} exam${totalChanged === 1 ? '' : 's'}${codePreview}.`,
+        { duration: 4500 }
+      );
+    } else if (!APP.activeOverview) {
+      // Refresh banner on Dashboard / Assessments so it shows accurate match/auto-fill status
+      const yr = activeYear();
+      const st = yr ? getSubtab(yr.id) : null;
+      if (yr && (st === 'dashboard' || st === 'assessments')) {
+        await renderSubpane(yr.id, st);
+      }
+    }
+  } catch {
+    // Offline or exams.json unavailable — fail silently
+  }
+}
+
 // ── Boot Sequence ───────────────────────────────────────────────────────────
 function boot() {
   initToast();
@@ -1084,7 +1149,7 @@ function boot() {
 
   initModalSystem(closeSidebar);
   wireGlobalEvents();
-  renderAll();
+  renderAll().then(() => syncOfficialExams());
 
   // First-visit onboarding prompt (lazy-loaded only for brand-new users)
   const hasModules = APP.years.some((y) => (y.modules?.length || 0) > 0);

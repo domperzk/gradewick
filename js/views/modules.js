@@ -13,7 +13,8 @@ import {
   moduleWeightStatus,
   totalCats,
 } from '../calculations.js';
-import { getCachedModule, isModulesLoaded, lookupModule, searchModules } from '../data.js';
+import { getCachedModule, isModulesLoaded, loadExamTimetable, lookupModule, searchModules } from '../data.js';
+import { applyExamsToYear, getAutoSyncTargetYears } from '../exam-parser.js';
 import {
   CATEGORIES,
   buildModuleReportUrl,
@@ -425,7 +426,7 @@ async function saveModEdit() {
       bestOf: null,
     }));
 
-    yr.modules.push({
+    const newMod = {
       id: nid,
       code,
       name,
@@ -433,15 +434,49 @@ async function saveModEdit() {
       components,
       url: sanitizeUrl(dictEntry?.url || ''),
       split: dictEntry?.split || '',
-    });
+    };
+    yr.modules.push(newMod);
     if (!yr.checklist) yr.checklist = {};
     yr.checklist[nid] = { topics: [] };
+
+    // Auto-fill official bundled exam date for newly added modules in the current academic year
+    let autoFilledPeriod = '';
+    let autoFilledCount = 0;
+    try {
+      const examData = await loadExamTimetable();
+      if (examData?.exams && Object.keys(examData.exams).length) {
+        const targets = getAutoSyncTargetYears(APP.years, yr.id, examData);
+        if (targets.some((t) => t.id === yr.id)) {
+          const singleModYear = { ...yr, modules: [newMod] };
+          const res = applyExamsToYear(singleModYear, examData.exams, {
+            mode: 'auto',
+            source: 'official',
+            period: examData.period || '',
+            periodId: examData.periodId || '',
+          });
+          if (res.changedComponents > 0) {
+            autoFilledCount = res.changedComponents;
+            autoFilledPeriod = examData.period || 'Warwick';
+          }
+        }
+      }
+    } catch { /* ignore offline exam timetable */ }
+
+    persist();
+    closeOverlay('modEditOverlay');
+    _onMutate?.(_meYid);
+    showToast(
+      autoFilledCount > 0
+        ? `${code} added · auto-filled ${autoFilledPeriod} exam date.`
+        : `${code} added.`
+    );
+    return;
   }
 
   persist();
   closeOverlay('modEditOverlay');
   _onMutate?.(_meYid);
-  showToast(_meModId ? 'Module updated.' : `${code} added.`);
+  showToast('Module updated.');
 }
 
 async function deleteCurrentMod() {
@@ -842,15 +877,25 @@ function saveCompEdit() {
   if (_ceCompId) {
     const comp = mod.components.find((c) => c.id === _ceCompId);
     if (comp) {
+      const scheduleEdited =
+        (comp.date || '') !== date ||
+        (comp.time || '') !== time ||
+        (comp.duration || '') !== duration ||
+        (comp.location || '') !== location ||
+        (comp.readingTime || '') !== readingTime;
       Object.assign(comp, {
         name, category, weight, date, time, duration, location, readingTime, seat, openBook, passFail, cappedAt, subItems, bestOf,
       });
+      if (scheduleEdited) {
+        comp.examSource = 'manual';
+      }
     }
   } else {
     targetId = makeId('c');
     mod.components.push({
       id: targetId,
       name, category, weight, date, time, duration, location, readingTime, seat, openBook, passFail, cappedAt, subItems, bestOf,
+      ...(date ? { examSource: 'manual' } : {}),
     });
   }
 

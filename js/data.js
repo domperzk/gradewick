@@ -8,10 +8,14 @@ let _modulesDict = null;
 let _coursesList = null;
 let _examsData = null;
 
+export function getCachedExamTimetable() {
+  return _examsData;
+}
+
 export async function loadExamTimetable() {
   if (_examsData) return _examsData;
   if (!_examsPromise) {
-    _examsPromise = fetch('data/exams.json')
+    _examsPromise = fetch('data/exams.json', { cache: 'no-cache' })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
